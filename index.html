@@ -244,6 +244,7 @@
 
   <div id="custCancelModal" class="modal-bg hidden"><div class="modal" style="max-width:380px;text-align:center"><div style="font-size:34px">⚠️</div><h3 style="margin:6px 0;color:var(--gold)">Are you sure you want to cancel your order?</h3><p style="font-size:12px;color:var(--muted);margin:0 0 14px">Once cancelled, this delivery order will be stopped immediately.</p><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost w-full" onclick="closeCustCancelModal()">No, Keep Order</button><button type="button" id="confirmCustCancelBtn" class="btn btn-danger w-full" onclick="confirmCustCancel()">Yes, Cancel Order</button></div></div></div>
 <div id="ownerCancelledModal" class="modal-bg hidden"><div class="modal" style="max-width:380px;text-align:center"><div style="font-size:38px">❌</div><h3 style="margin:6px 0;color:var(--red)">Order Cancelled by Store</h3><p id="ownerCancelledMsg" style="font-size:13px;color:var(--text);margin:0 0 14px">Your order was cancelled by MULTI-PURPOSE STORE.</p><button type="button" class="btn btn-gold w-full" onclick="ackOwnerCancelled()">OK, Understood</button></div></div>
+  <div id="delAllItemsModal" class="modal-bg hidden"><div class="modal" style="max-width:390px;text-align:center"><div style="font-size:36px">⚠️</div><h3 id="delAllItemsTitle" style="margin:6px 0;color:var(--red)">Delete ALL Store Items?</h3><p style="font-size:12px;color:var(--muted);margin:0 0 14px">Warning: This will permanently remove every product and photo from your store catalog. This cannot be undone!</p><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost w-full" onclick="closeDelAllItemsModal()">No, Keep Items</button><button type="button" id="confirmDelAllItemsBtn" class="btn btn-danger w-full" onclick="executeDeleteAllItems()">Yes, Delete All Items</button></div></div></div>
   <div id="pinModal" class="modal-bg hidden">
     <div class="modal" style="max-width:360px;text-align:center">
       <div style="font-size:32px">🔐</div>
@@ -1614,6 +1615,43 @@ async function runBulkImport() {
     showToast('❌ Error: ' + (err && err.message ? err.message : 'Check PIN or Network'));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Import All Valid Lines'; }
+  }
+}
+
+
+function askDeleteAllItems() {
+  if (!allProducts || allProducts.length === 0) {
+    showToast('Store inventory is already empty.');
+    return;
+  }
+  document.getElementById('delAllItemsTitle').textContent = 'Are you sure you want to delete ALL ' + allProducts.length + ' items?';
+  document.getElementById('delAllItemsModal').classList.remove('hidden');
+}
+
+function closeDelAllItemsModal() {
+  document.getElementById('delAllItemsModal').classList.add('hidden');
+}
+
+async function executeDeleteAllItems() {
+  const btn = document.getElementById('confirmDelAllItemsBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Deleting all...'; }
+  try {
+    const { data, error } = await sb.rpc('mart_delete_all_products', { p_pin: managerPin });
+    if (error) {
+      // Fallback if SQL function wasn't created yet
+      for (let i = 0; i < allProducts.length; i++) {
+        await sb.rpc('mart_delete_product', { p_pin: managerPin, p_id: String(allProducts[i].id) });
+      }
+    }
+    allProducts = [];
+    closeDelAllItemsModal();
+    updateMgrSummaryCards();
+    renderMgrInventory();
+    showToast('🗑️ All store items deleted!');
+  } catch (err) {
+    showToast('❌ Error: ' + (err && err.message ? err.message : 'Failed to delete all'));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Yes, Delete All Items'; }
   }
 }
 
