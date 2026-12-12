@@ -390,6 +390,165 @@ function parseItems(raw) {
   }
   return [];
 }
+const PHOTO_CACHE = {};
+
+const KEYWORD_WIKI_MAP = [
+  [/coca.?cola|coke/i, 'Coca-Cola'],
+  [/pepsi/i, 'Pepsi'],
+  [/sprite/i, 'Sprite_(drink)'],
+  [/fanta/i, 'Fanta'],
+  [/mountain dew/i, 'Mountain_Dew'],
+  [/7up/i, '7_Up'],
+  [/mirinda/i, 'Mirinda'],
+  [/maaza|frooti|slice|mango juice/i, 'Mango_juice'],
+  [/red bull/i, 'Red_Bull'],
+  [/water|bisleri|kinley/i, 'Bottled_water'],
+  [/lays|uncle chipps|pringles|chips|bingo|doritos/i, 'Potato_chip'],
+  [/kurkure|bhujia|namkeen|sev|chiwda/i, 'Bikaneri_bhujia'],
+  [/popcorn/i, 'Popcorn'],
+  [/atta|flour|besan|maida|suji/i, 'Atta_flour'],
+  [/basmati|rice|poha/i, 'Basmati'],
+  [/toor|arhar|moong|chana|rajma|urad|masoor|dal|lobia/i, 'Dal'],
+  [/sugar|khand|mishri/i, 'Sugar'],
+  [/jaggery|gud|shakkar/i, 'Jaggery'],
+  [/salt|namak/i, 'Salt'],
+  [/mustard oil/i, 'Mustard_oil'],
+  [/refined oil|sunlite|soyabean oil|saffola/i, 'Cooking_oil'],
+  [/ghee/i, 'Ghee'],
+  [/tea|chai|red label|taj mahal|wagh bakri/i, 'Tea'],
+  [/coffee|nescafe|bru/i, 'Instant_coffee'],
+  [/bournvita|horlicks|boost|complan/i, 'Malted_milk'],
+  [/mirch|chilli/i, 'Chili_powder'],
+  [/haldi|turmeric/i, 'Turmeric'],
+  [/dhania|coriander/i, 'Coriander'],
+  [/garam masala|masala|kitchen king/i, 'Garam_masala'],
+  [/jeera|cumin/i, 'Cumin'],
+  [/maggi|yippee|ramen|noodle/i, 'Instant_noodles'],
+  [/parle|britannia|good day|marie|bourbon|oreo|biscuit|cookie|rusk/i, 'Biscuit'],
+  [/ketchup|sauce/i, 'Ketchup'],
+  [/jam/i, 'Fruit_preserves'],
+  [/honey/i, 'Honey'],
+  [/nutella|peanut butter/i, 'Peanut_butter'],
+  [/mayonnaise/i, 'Mayonnaise'],
+  [/pickle|achar/i, 'South_Asian_pickle'],
+  [/butter/i, 'Butter'],
+  [/cheese/i, 'Cheese'],
+  [/milk|taaza|lassi/i, 'Milk'],
+  [/dahi|curd/i, 'Dahi_(curd)'],
+  [/paneer/i, 'Paneer'],
+  [/bread|bun/i, 'Bread'],
+  [/dairy milk|kitkat|5 star|perk|munch|ferrero|chocolate/i, 'Chocolate_bar'],
+  [/almond|badam/i, 'Almond'],
+  [/cashew|kaju/i, 'Cashew'],
+  [/raisin|kishmish/i, 'Raisin'],
+  [/pista|pistachio/i, 'Pistachio'],
+  [/walnut|akhrot/i, 'Walnut'],
+  [/makhana/i, 'Euryale_ferox'],
+  [/date|khajoor/i, 'Date_palm'],
+  [/peanut|mungfali/i, 'Peanut'],
+  [/surf|tide|ariel|ghadi|wheel|rin|detergent/i, 'Laundry_detergent'],
+  [/vim|pril|exo|dishwash/i, 'Dishwashing_liquid'],
+  [/harpic|lizol|domex|phenyl|toilet cleaner|floor cleaner/i, 'Disinfectant'],
+  [/broom|jhadu/i, 'Broom'],
+  [/mop|pocha|wiper/i, 'Mop'],
+  [/bucket|balti/i, 'Bucket'],
+  [/foil/i, 'Aluminium_foil'],
+  [/tissue|napkin|paper towel/i, 'Paper_towel'],
+  [/mosquito|good knight|all out|mortein|hit/i, 'Mosquito_coil'],
+  [/agarbatti|dhoop/i, 'Incense_in_India'],
+  [/matchbox|machis/i, 'Match'],
+  [/bulb|led/i, 'LED_lamp'],
+  [/battery|cell/i, 'AA_battery'],
+  [/dove|lux|dettol|lifebuoy|pears|cinthol|santoor|soap|sabun/i, 'Soap'],
+  [/handwash/i, 'Liquid_soap'],
+  [/shampoo|clinic plus|sunsilk|head & shoulders|pantene|tresemme/i, 'Shampoo'],
+  [/colgate|pepsodent|sensodyne|dabur red|toothpaste/i, 'Toothpaste'],
+  [/toothbrush|oral-b/i, 'Toothbrush'],
+  [/hair oil|parachute|dabur amla|almond drops|navratna/i, 'Hair_oil'],
+  [/nivea|vaseline|ponds|boroplus|cream|lotion|moisturizer/i, 'Cream_(pharmaceutical)'],
+  [/talc|talcum|powder/i, 'Talc'],
+  [/face wash|facewash|lakme|garnier/i, 'Cleanser'],
+  [/deo|deodorant|fogg|body spray/i, 'Deodorant'],
+  [/gillette|razor|shaving/i, 'Safety_razor'],
+  [/whisper|stayfree|pad/i, 'Sanitary_napkin'],
+  [/pampers|diaper/i, 'Diaper'],
+  [/notebook|copy|register|diary|drawing book/i, 'Notebook'],
+  [/pen|cello|reynolds|hauser|marker|highlighter/i, 'Ballpoint_pen'],
+  [/pencil|apsara|nataraj/i, 'Pencil'],
+  [/eraser/i, 'Eraser'],
+  [/sharpener/i, 'Pencil_sharpener'],
+  [/ruler|scale/i, 'Ruler'],
+  [/geometry|compass/i, 'Compass_(drawing_tool)'],
+  [/crayon|water colour|colour/i, 'Crayon'],
+  [/fevicol|fevistik|glue/i, 'Adhesive'],
+  [/tape/i, 'Adhesive_tape'],
+  [/stapler/i, 'Stapler'],
+  [/a4|paper/i, 'Paper'],
+  [/toy|car|helicopter/i, 'Toy_car'],
+  [/teddy/i, 'Teddy_bear'],
+  [/doll|barbie/i, 'Doll'],
+  [/cricket|bat|ball/i, 'Cricket_ball'],
+  [/football/i, 'Football'],
+  [/badminton|shuttlecock/i, 'Shuttlecock'],
+  [/ludo|carrom|board game/i, 'Carrom'],
+  [/balloon/i, 'Balloon'],
+  [/photo frame/i, 'Picture_frame']
+];
+
+function getWikiTopicForProduct(name) {
+  const n = String(name || '');
+  for (let i = 0; i < KEYWORD_WIKI_MAP.length; i++) {
+    if (KEYWORD_WIKI_MAP[i][0].test(n)) return KEYWORD_WIKI_MAP[i][1];
+  }
+  return null;
+}
+
+async function fetchAutoProductPhoto(name) {
+  const topic = getWikiTopicForProduct(name);
+  if (!topic) return null;
+  if (PHOTO_CACHE[topic] !== undefined) return PHOTO_CACHE[topic];
+  try {
+    const res = await fetch('https://wikipedia.org' + encodeURIComponent(topic));
+    if (!res.ok) { PHOTO_CACHE[topic] = null; return null; }
+    const data = await res.json();
+    const url = (data && data.thumbnail && data.thumbnail.source) ? data.thumbnail.source : null;
+    PHOTO_CACHE[topic] = url;
+    return url;
+  } catch (e) {
+    PHOTO_CACHE[topic] = null;
+    return null;
+  }
+}
+
+async function autoAssignMissingPhotos(silent) {
+  if (!sb || !managerPin) return;
+  const missing = allProducts.filter((p) => !p.image_url);
+  if (missing.length === 0) {
+    if (!silent) showToast('All items already have photos!');
+    return;
+  }
+  const btn = document.getElementById('autoPhotoBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Fetching photos (0/' + missing.length + ')...'; }
+  let updated = 0;
+  for (let i = 0; i < missing.length; i++) {
+    const p = missing[i];
+    if (btn && i % 10 === 0) btn.textContent = 'Fetching photos (' + i + '/' + missing.length + ')...';
+    const url = await fetchAutoProductPhoto(p.name);
+    if (url) {
+      const { error } = await sb.rpc('mart_upsert_product', {
+        p_pin: managerPin, p_id: String(p.id), p_name: p.name, p_price: p.price, p_category: p.category, p_image_url: url, p_in_stock: p.in_stock !== false
+      });
+      if (!error) {
+        p.image_url = url;
+        updated++;
+      }
+    }
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '🖼️ Auto-Fetch Photos for All Items'; }
+  if (!silent) showToast('✅ Added accurate photos to ' + updated + ' items!');
+  filterInvList();
+}
+
 function detectSmartCategory(name) {
   const n = ' ' + String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
   if (/ (notebook|copy|copies|register|pen|pens|pencil|pencils|eraser|rubber|sharpener|cutter|scale|ruler|marker|highlighter|crayon|color|colour|chart|file|folder|stapler|pin|glue|fevicol|tape|scissor|geometry|compass|school bag|diary|paper|a4|envelope|exam|slate|chalk|ink) /.test(n)) return 'Stationery';
@@ -1530,8 +1689,9 @@ async function runBulkImport() {
 
     if (taEl) taEl.value = '';
     const skipMsg = skipped > 0 ? ' (' + skipped + ' invalid lines skipped)' : '';
-    showToast('✅ ' + totalImported + ' items added accurately!' + skipMsg);
+    showToast('✅ ' + totalImported + ' items added! Auto-attaching photos...');
     await refreshManagerData(false);
+    autoAssignMissingPhotos(false);
   } catch (err) {
     showToast('❌ Error: ' + (err && err.message ? err.message : 'Check PIN or Network'));
   } finally {
