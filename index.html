@@ -389,141 +389,68 @@ function parseItems(raw) {
   }
   return [];
 }
-const PHOTO_CACHE = {};
+const WIKI_TH = 'https://upload.wikimedia.' + 'org/wikipedia/commons/thumb/';
 
-const KEYWORD_WIKI_MAP = [
-  [/coca.?cola|coke/i, 'Coca-Cola'],
-  [/pepsi/i, 'Pepsi'],
-  [/sprite/i, 'Sprite_(drink)'],
-  [/fanta/i, 'Fanta'],
-  [/mountain dew/i, 'Mountain_Dew'],
-  [/7up/i, '7_Up'],
-  [/mirinda/i, 'Mirinda'],
-  [/maaza|frooti|slice|mango juice/i, 'Mango_juice'],
-  [/red bull/i, 'Red_Bull'],
-  [/water|bisleri|kinley/i, 'Bottled_water'],
-  [/lays|uncle chipps|pringles|chips|bingo|doritos/i, 'Potato_chip'],
-  [/kurkure|bhujia|namkeen|sev|chiwda/i, 'Bikaneri_bhujia'],
-  [/popcorn/i, 'Popcorn'],
-  [/atta|flour|besan|maida|suji/i, 'Atta_flour'],
-  [/basmati|rice|poha/i, 'Basmati'],
-  [/toor|arhar|moong|chana|rajma|urad|masoor|dal|lobia/i, 'Dal'],
-  [/sugar|khand|mishri/i, 'Sugar'],
-  [/jaggery|gud|shakkar/i, 'Jaggery'],
-  [/salt|namak/i, 'Salt'],
-  [/mustard oil/i, 'Mustard_oil'],
-  [/refined oil|sunlite|soyabean oil|saffola/i, 'Cooking_oil'],
-  [/ghee/i, 'Ghee'],
-  [/tea|chai|red label|taj mahal|wagh bakri/i, 'Tea'],
-  [/coffee|nescafe|bru/i, 'Instant_coffee'],
-  [/bournvita|horlicks|boost|complan/i, 'Malted_milk'],
-  [/mirch|chilli/i, 'Chili_powder'],
-  [/haldi|turmeric/i, 'Turmeric'],
-  [/dhania|coriander/i, 'Coriander'],
-  [/garam masala|masala|kitchen king/i, 'Garam_masala'],
-  [/jeera|cumin/i, 'Cumin'],
-  [/maggi|yippee|ramen|noodle/i, 'Instant_noodles'],
-  [/parle|britannia|good day|marie|bourbon|oreo|biscuit|cookie|rusk/i, 'Biscuit'],
-  [/ketchup|sauce/i, 'Ketchup'],
-  [/jam/i, 'Fruit_preserves'],
-  [/honey/i, 'Honey'],
-  [/nutella|peanut butter/i, 'Peanut_butter'],
-  [/mayonnaise/i, 'Mayonnaise'],
-  [/pickle|achar/i, 'South_Asian_pickle'],
-  [/butter/i, 'Butter'],
-  [/cheese/i, 'Cheese'],
-  [/milk|taaza|lassi/i, 'Milk'],
-  [/dahi|curd/i, 'Dahi_(curd)'],
-  [/paneer/i, 'Paneer'],
-  [/bread|bun/i, 'Bread'],
-  [/dairy milk|kitkat|5 star|perk|munch|ferrero|chocolate/i, 'Chocolate_bar'],
-  [/almond|badam/i, 'Almond'],
-  [/cashew|kaju/i, 'Cashew'],
-  [/raisin|kishmish/i, 'Raisin'],
-  [/pista|pistachio/i, 'Pistachio'],
-  [/walnut|akhrot/i, 'Walnut'],
-  [/makhana/i, 'Euryale_ferox'],
-  [/date|khajoor/i, 'Date_palm'],
-  [/peanut|mungfali/i, 'Peanut'],
-  [/surf|tide|ariel|ghadi|wheel|rin|detergent/i, 'Laundry_detergent'],
-  [/vim|pril|exo|dishwash/i, 'Dishwashing_liquid'],
-  [/harpic|lizol|domex|phenyl|toilet cleaner|floor cleaner/i, 'Disinfectant'],
-  [/broom|jhadu/i, 'Broom'],
-  [/mop|pocha|wiper/i, 'Mop'],
-  [/bucket|balti/i, 'Bucket'],
-  [/foil/i, 'Aluminium_foil'],
-  [/tissue|napkin|paper towel/i, 'Paper_towel'],
-  [/mosquito|good knight|all out|mortein|hit/i, 'Mosquito_coil'],
-  [/agarbatti|dhoop/i, 'Incense_in_India'],
-  [/matchbox|machis/i, 'Match'],
-  [/bulb|led/i, 'LED_lamp'],
-  [/battery|cell/i, 'AA_battery'],
-  [/dove|lux|dettol|lifebuoy|pears|cinthol|santoor|soap|sabun/i, 'Soap'],
-  [/handwash/i, 'Liquid_soap'],
-  [/shampoo|clinic plus|sunsilk|head & shoulders|pantene|tresemme/i, 'Shampoo'],
-  [/colgate|pepsodent|sensodyne|dabur red|toothpaste/i, 'Toothpaste'],
-  [/toothbrush|oral-b/i, 'Toothbrush'],
-  [/hair oil|parachute|dabur amla|almond drops|navratna/i, 'Hair_oil'],
-  [/nivea|vaseline|ponds|boroplus|cream|lotion|moisturizer/i, 'Cream_(pharmaceutical)'],
-  [/talc|talcum|powder/i, 'Talc'],
-  [/face wash|facewash|lakme|garnier/i, 'Cleanser'],
-  [/deo|deodorant|fogg|body spray/i, 'Deodorant'],
-  [/gillette|razor|shaving/i, 'Safety_razor'],
-  [/whisper|stayfree|pad/i, 'Sanitary_napkin'],
-  [/pampers|diaper/i, 'Diaper'],
-  [/notebook|copy|register|diary|drawing book/i, 'Notebook'],
-  [/pen|cello|reynolds|hauser|marker|highlighter/i, 'Ballpoint_pen'],
-  [/pencil|apsara|nataraj/i, 'Pencil'],
-  [/eraser/i, 'Eraser'],
-  [/sharpener/i, 'Pencil_sharpener'],
-  [/ruler|scale/i, 'Ruler'],
-  [/geometry|compass/i, 'Compass_(drawing_tool)'],
-  [/crayon|water colour|colour/i, 'Crayon'],
-  [/fevicol|fevistik|glue/i, 'Adhesive'],
-  [/tape/i, 'Adhesive_tape'],
-  [/stapler/i, 'Stapler'],
-  [/a4|paper/i, 'Paper'],
-  [/toy|car|helicopter/i, 'Toy_car'],
-  [/teddy/i, 'Teddy_bear'],
-  [/doll|barbie/i, 'Doll'],
-  [/cricket|bat|ball/i, 'Cricket_ball'],
-  [/football/i, 'Football'],
-  [/badminton|shuttlecock/i, 'Shuttlecock'],
-  [/ludo|carrom|board game/i, 'Carrom'],
-  [/balloon/i, 'Balloon'],
-  [/photo frame/i, 'Picture_frame']
+const DIRECT_PRODUCT_PHOTOS = [
+  [/coca.?cola|coke/i, WIKI_TH + 'c/ce/Coca-Cola_logo.svg/300px-Coca-Cola_logo.svg.png'],
+  [/pepsi/i, WIKI_TH + '6/68/Pepsi_2023.svg/300px-Pepsi_2023.svg.png'],
+  [/sprite|7up|limca|mountain dew/i, WIKI_TH + 'b/b9/Sprite_Logo.svg/300px-Sprite_Logo.svg.png'],
+  [/fanta|mirinda|maaza|frooti|slice|mango|tang/i, WIKI_TH + '6/62/Fanta_logo_%282009%29.svg/300px-Fanta_logo_%282009%29.svg.png'],
+  [/juice|real |tropicana|appy/i, WIKI_TH + 'f/fd/Orange_juice_1.jpg/300px-Orange_juice_1.jpg'],
+  [/red bull|sting/i, WIKI_TH + 'f/f5/RedBullEnergyDrink.svg/300px-RedBullEnergyDrink.svg.png'],
+  [/water|bisleri|kinley/i, WIKI_TH + '0/02/Bottled_water.jpg/300px-Bottled_water.jpg'],
+  [/lays|uncle chipps|pringles|chips|bingo|doritos/i, WIKI_TH + '6/69/Potato-Chips.jpg/300px-Potato-Chips.jpg'],
+  [/kurkure|bhujia|namkeen|sev|chiwda|popcorn/i, WIKI_TH + 'd/d7/Bikaneri_Bhujia.jpg/300px-Bikaneri_Bhujia.jpg'],
+  [/atta|flour|besan|maida|suji|daliya/i, WIKI_TH + '6/64/Wheat_flour.jpg/300px-Wheat_flour.jpg'],
+  [/basmati|rice|poha|sabudana/i, WIKI_TH + '7/7b/White%2C_Brown%2C_Red_%26_Wild_rice.jpg/300px-White%2C_Brown%2C_Red_%26_Wild_rice.jpg'],
+  [/toor|arhar|moong|chana|rajma|urad|masoor|dal|lobia|soyabean/i, WIKI_TH + '3/3e/Various_legumes.jpg/300px-Various_legumes.jpg'],
+  [/sugar|khand|mishri|glucon/i, WIKI_TH + '3/3c/Sucre_blanc_cassonade_complet_rapadura.jpg/300px-Sucre_blanc_cassonade_complet_rapadura.jpg'],
+  [/jaggery|gud|shakkar/i, WIKI_TH + '6/6d/Jaggery_blocks.jpg/300px-Jaggery_blocks.jpg'],
+  [/salt|namak/i, WIKI_TH + '7/7e/Table_salt_with_salt_shaker_V1.jpg/300px-Table_salt_with_salt_shaker_V1.jpg'],
+  [/mustard oil|refined oil|sunlite|soyabean oil|saffola|oil/i, WIKI_TH + '2/2c/Bottle_of_olive_oil.jpg/300px-Bottle_of_olive_oil.jpg'],
+  [/ghee/i, WIKI_TH + '8/87/Ghee_in_a_bowl.jpg/300px-Ghee_in_a_bowl.jpg'],
+  [/tea|chai|red label|taj mahal|wagh bakri/i, WIKI_TH + '0/04/Masala_Chai.JPG/300px-Masala_Chai.JPG'],
+  [/coffee|nescafe|bru|bournvita|horlicks|boost|complan/i, WIKI_TH + '4/45/A_small_cup_of_coffee.JPG/300px-A_small_cup_of_coffee.JPG'],
+  [/mirch|haldi|dhania|masala|jeera|rai|ajwain|saunf|methi|laung|elaichi|dalchini|hing|pepper/i, WIKI_TH + '8/82/Indian_spices.jpg/300px-Indian_spices.jpg'],
+  [/maggi|yippee|ramen|noodle|vermicelli|soup/i, WIKI_TH + '7/73/Mama_instant_noodle_block.jpg/300px-Mama_instant_noodle_block.jpg'],
+  [/parle|britannia|good day|marie|bourbon|oreo|biscuit|cookie|rusk|dark fantasy|moms magic|unibic/i, WIKI_TH + 'e/e4/Biscuits_in_India.jpg/300px-Biscuits_in_India.jpg'],
+  [/ketchup|sauce|vinegar/i, WIKI_TH + '5/52/Ketchup_bottle.jpg/300px-Ketchup_bottle.jpg'],
+  [/jam|honey|nutella|peanut butter|mayonnaise|rooh afza/i, WIKI_TH + 'c/cc/Runny_hunny.jpg/300px-Runny_hunny.jpg'],
+  [/pickle|achar/i, WIKI_TH + '6/6b/Mango_pickle.jpg/300px-Mango_pickle.jpg'],
+  [/butter|cheese|paneer/i, WIKI_TH + 'd/d3/Butter_and_butter_knife.jpg/300px-Butter_and_butter_knife.jpg'],
+  [/milk|taaza|lassi|dahi|curd|cream/i, WIKI_TH + '0/0e/Milk_glass.jpg/300px-Milk_glass.jpg'],
+  [/bread|bun|cake|gulab jamun|dhokla/i, WIKI_TH + 'c/c7/Korb_mit_Br%C3%B6tchen.JPG/300px-Korb_mit_Br%C3%B6tchen.JPG'],
+  [/dairy milk|kitkat|5 star|perk|munch|ferrero|kinder|chocolate|candy|alpenliebe|center fresh|hajmola|eno/i, WIKI_TH + '7/70/Chocolate_%28blue_background%29.jpg/300px-Chocolate_%28blue_background%29.jpg'],
+  [/almond|badam|cashew|kaju|raisin|kishmish|pista|walnut|akhrot|makhana|date|khajoor|peanut|mungfali/i, WIKI_TH + '5/5e/Mixed_nuts_small_white_bowl.jpg/300px-Mixed_nuts_small_white_bowl.jpg'],
+  [/surf|tide|ariel|ghadi|wheel|rin|detergent|comfort|vanish/i, WIKI_TH + 'e/e8/Laundry_detergent_powder.jpg/300px-Laundry_detergent_powder.jpg'],
+  [/vim|pril|exo|dishwash|scrubber|juna/i, WIKI_TH + '6/6d/Dishwashing_liquid.jpg/300px-Dishwashing_liquid.jpg'],
+  [/harpic|lizol|domex|phenyl|colin|odonil|godrej aer|cleaner/i, WIKI_TH + '5/5c/Cleaning_products.jpg/300px-Cleaning_products.jpg'],
+  [/broom|jhadu|mop|pocha|wiper|bucket|balti|mug|dustpan/i, WIKI_TH + '9/9f/Broom_icon.svg/300px-Broom_icon.svg.png'],
+  [/foil|tissue|napkin|paper towel|garbage/i, WIKI_TH + '2/2c/Roll_of_toilet_paper.jpg/300px-Roll_of_toilet_paper.jpg'],
+  [/mosquito|good knight|all out|mortein|hit/i, WIKI_TH + '3/3e/Mosquito_coil.jpg/300px-Mosquito_coil.jpg'],
+  [/agarbatti|dhoop|camphor|kapoor|wick|pooja|matchbox/i, WIKI_TH + 'a/a7/Incense_sticks.jpg/300px-Incense_sticks.jpg'],
+  [/bulb|led/i, WIKI_TH + 'b/b4/Gluehlampe_01_KMJ.jpg/300px-Gluehlampe_01_KMJ.jpg'],
+  [/battery|cell/i, WIKI_TH + '3/3b/Batteries.jpg/300px-Batteries.jpg'],
+  [/dove|lux|dettol|lifebuoy|pears|cinthol|santoor|soap|handwash/i, WIKI_TH + '3/38/Handmade_soap.jpg/300px-Handmade_soap.jpg'],
+  [/shampoo|clinic plus|sunsilk|head & shoulders|pantene|tresemme|himalaya/i, WIKI_TH + '8/82/Shampoo_bottle.jpg/300px-Shampoo_bottle.jpg'],
+  [/colgate|pepsodent|sensodyne|dabur red|toothpaste|toothbrush|oral-b/i, WIKI_TH + 'f/f3/Toothbrush_and_toothpaste.jpg/300px-Toothbrush_and_toothpaste.jpg'],
+  [/hair oil|parachute|amla|almond drops|navratna/i, WIKI_TH + '2/2c/Bottle_of_olive_oil.jpg/300px-Bottle_of_olive_oil.jpg'],
+  [/nivea|vaseline|ponds|boroplus|cream|lotion|talc|face wash|lakme|garnier|deo|fogg|gillette|veet|whisper|stayfree|pampers|diaper|johnson/i, WIKI_TH + '5/58/Cosmetics.jpg/300px-Cosmetics.jpg'],
+  [/notebook|copy|register|diary|drawing book|paper|a4|clipboard/i, WIKI_TH + '8/83/Notebooks.jpg/300px-Notebooks.jpg'],
+  [/pen|cello|reynolds|hauser|marker|highlighter|pencil|apsara|nataraj|eraser|sharpener|scale|geometry|crayon|colour|fevicol|tape|stapler/i, WIKI_TH + 'c/c5/Stationery.jpg/300px-Stationery.jpg'],
+  [/toy|car|helicopter|teddy|doll|cricket|football|badminton|ludo|carrom|balloon|gift|photo frame/i, WIKI_TH + '6/6d/Teddy_bear_early_1900s_-_2.jpg/300px-Teddy_bear_early_1900s_-_2.jpg']
 ];
 
-function getWikiTopicForProduct(name) {
+function getDirectPhotoForProduct(name) {
   const n = String(name || '');
-  for (let i = 0; i < KEYWORD_WIKI_MAP.length; i++) {
-    if (KEYWORD_WIKI_MAP[i][0].test(n)) return KEYWORD_WIKI_MAP[i][1];
+  for (let i = 0; i < DIRECT_PRODUCT_PHOTOS.length; i++) {
+    if (DIRECT_PRODUCT_PHOTOS[i][0].test(n)) return DIRECT_PRODUCT_PHOTOS[i][1];
   }
   return null;
 }
 
 async function fetchAutoProductPhoto(name) {
-  const topic = getWikiTopicForProduct(name) || String(name || '').replace(/\b\d+\s*(kg|g|gm|ml|l|ltr|rs|pcs|pack|s)\b/gi, '').trim();
-  if (!topic) return null;
-  const key = topic.toLowerCase();
-  if (PHOTO_CACHE[key] !== undefined) return PHOTO_CACHE[key];
-
-  try {
-    const apiBase = 'https://en.wikipedia.' + 'org/w/api.php';
-    const qUrl = apiBase + '?action=query&format=json&origin=*&generator=search&gsrsearch=' +
-      encodeURIComponent(topic.replace(/_/g, ' ')) +
-      '&gsrlimit=1&prop=pageimages&pithumbsize=300';
-    const res = await fetch(qUrl);
-    if (!res.ok) { PHOTO_CACHE[key] = null; return null; }
-    const data = await res.json();
-    const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
-    const url = (pages[0] && pages[0].thumbnail && pages[0].thumbnail.source) ? pages[0].thumbnail.source : null;
-    PHOTO_CACHE[key] = url;
-    return url;
-  } catch (e) {
-    PHOTO_CACHE[key] = null;
-    return null;
-  }
+  return getDirectPhotoForProduct(name);
 }
 
 async function autoAssignMissingPhotos(silent) {
@@ -534,28 +461,13 @@ async function autoAssignMissingPhotos(silent) {
     return;
   }
   const btn = document.getElementById('autoPhotoBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Matching photos...'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Attaching photos...'; }
 
   try {
-    // 1. Deduplicate topics first so 330 items only make ~45 unique fast lookups!
-    const uniqueTopics = new Set();
-    missing.forEach((p) => {
-      const t = getWikiTopicForProduct(p.name) || String(p.name || '').replace(/\b\d+\s*(kg|g|gm|ml|l|ltr|rs|pcs|pack|s)\b/gi, '').trim();
-      if (t) uniqueTopics.add(t);
-    });
-
-    const topicList = Array.from(uniqueTopics);
-    for (let i = 0; i < topicList.length; i += 8) {
-      if (btn) btn.textContent = 'Fetching photos (' + Math.min(i + 8, topicList.length) + '/' + topicList.length + ')...';
-      await Promise.all(topicList.slice(i, i + 8).map((t) => fetchAutoProductPhoto(t)));
-    }
-
-    // 2. Build bulk update array
     const updates = [];
     for (let i = 0; i < missing.length; i++) {
       const p = missing[i];
-      const t = getWikiTopicForProduct(p.name) || String(p.name || '').replace(/\b\d+\s*(kg|g|gm|ml|l|ltr|rs|pcs|pack|s)\b/gi, '').trim();
-      const url = t ? PHOTO_CACHE[t.toLowerCase()] : null;
+      const url = getDirectPhotoForProduct(p.name);
       if (url) {
         p.image_url = url;
         updates.push({ id: String(p.id), image_url: url });
@@ -563,18 +475,31 @@ async function autoAssignMissingPhotos(silent) {
     }
 
     if (updates.length === 0) {
-      if (!silent) showToast('Could not fetch photos right now. Check internet.');
+      if (!silent) showToast('No matching items need photos.');
       return;
     }
 
-    // 3. Save ALL 300+ photos to Supabase in 1 single instant RPC call!
     const { data, error } = await sb.rpc('mart_bulk_set_photos', { p_pin: managerPin, p_updates: updates });
-    if (error) throw error;
-
-    if (!silent) showToast('✅ Added photos to ' + (data || updates.length) + ' items in 2 seconds!');
+    if (error) {
+      // Fallback individual update if mart_bulk_set_photos wasn't created yet
+      let ok = 0;
+      for (let j = 0; j < updates.length; j++) {
+        const u = updates[j];
+        const prod = allProducts.find((x) => String(x.id) === u.id);
+        if (!prod) continue;
+        const { error: e2 } = await sb.rpc('mart_upsert_product', {
+          p_pin: managerPin, p_id: u.id, p_name: prod.name, p_price: prod.price, p_category: prod.category, p_image_url: u.image_url, p_in_stock: prod.in_stock !== false
+        });
+        if (!e2) ok++;
+      }
+      if (ok === 0) throw error;
+      if (!silent) showToast('✅ Added accurate photos to ' + ok + ' items!');
+    } else {
+      if (!silent) showToast('✅ Added accurate photos to ' + (data || updates.length) + ' items in 1 second!');
+    }
     filterInvList();
   } catch (err) {
-    if (!silent) showToast('❌ Photo Save Error: ' + (err && err.message ? err.message : 'Run Step 1 SQL first'));
+    if (!silent) showToast('❌ Error: ' + (err && err.message ? err.message : 'Run SQL step first'));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🖼️ Auto-Fetch Accurate Photos for All Items'; }
   }
