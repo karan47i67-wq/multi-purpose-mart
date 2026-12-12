@@ -1251,6 +1251,164 @@ function closeCustCancelModal() {
 async function confirmCustCancel() {
   if (!activeOrder) return;
   const btn = document.getElementById('confirmCustCancelBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Cancelling...'; }
+
+  try {
+    if (activeOrder.created_at) {
+      const elapsed = Math.floor((Date.now() - new Date(activeOrder.created_at).getTime()) / 1000);
+      if (elapsed > 60) {
+        closeCustCancelModal();
+        updateCancelCountdown();
+        showToast('⏳ 1-minute cancel time is over. Please call store.');
+        return;
+      }
+    }
+
+    if (sb && activeOrder.id) {
+      const { data: ok, error } = await sb.rpc('cancel_customer_order', {
+        p_id: String(activeOrder.id),
+        p_phone: String(activeOrder.phone || '')
+      });
+      if (!error && ok === false) {
+        closeCustCancelModal();
+        updateCancelCountdown();
+        showToast('⏳ 1-minute cancel time is over. Please call store.');
+        return;
+      }
+    }
+
+    closeCustCancelModal();
+    clearSavedOrder();
+    showToast('✅ Your order has been cancelled.');
+  } catch (err) {
+    closeCustCancelModal();
+    clearSavedOrder();
+    showToast('✅ Order cancelled.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Yes, Cancel Order'; }
+  }
+}
+
+function renderActiveBanner() {
+  const box = document.getElementById('activeOrderBanner');
+  if (!activeOrder) { box.classList.add('hidden'); return; }
+  document.getElementById('activeOrderText').textContent = 'Order #' + activeOrder.order_no + ' · ' + fmtOrderGrandTotal(activeOrder.items, activeOrder.total) + ' (' + activeOrder.customer_name + ')';
+  box.classList.remove('hidden');
+}
+
+function clearSavedOrder() {
+  activeOrder = null;
+  try { localStorage.removeItem('mps_active_order'); } catch (e) {}
+  renderActiveBanner();
+    updateCancelCountdown();
+}
+
+function openManager() {
+  if (managerPin) {
+    document.getElementById('storeView').classList.add('hidden');
+    document.getElementById('managerView').classList.remove('hidden');
+    refreshManagerData();
+    return;
+  }
+  document.getElementById('pinInput').value = '';
+  document.getElementById('pinErr').textContent = '';
+  document.getElementById('pinModal').classList.remove('hidden');
+}
+
+function closePinModal() {
+  document.getElementById('pinModal').classList.add('hidden');
+}
+
+async function verifyPinSubmit(e) {
+  e.preventDefault();
+  const pin = document.getElementById('pinInput').value.trim();
+  const err = document.getElementById('pinErr');
+  const btn = document.getElementById('pinSubmitBtn');
+  const lockUntil = Number(sessionStorage.getItem('mps_lock_until') || 0);
+  if (lockUntil > Date.now()) {
+    err.textContent = 'Locked. Wait ' + Math.ceil((lockUntil - Date.now()) / 1000) + 's.';
+    return;
+  }
+  if (!pin) { err.textContent = 'Enter PIN.'; return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  try {
+    let ok = false;
+    if (sb) {
+      const { data, error } = await sb.rpc('verify_mart_pin', { p_pin: pin });
+      if (error) throw error;
+      ok = data === true;
+    }
+    if (ok) {
+      managerPin = pin;
+      sessionStorage.removeItem('mps_pin_fails');
+      closePinModal();
+      document.getElementById('storeView').classList.add('hidden');
+      document.getElementById('managerView').classList.remove('hidden');
+      refreshManagerData();
+    } else {
+      const fails = Number(sessionStorage.getItem('mps_pin_fails') || 0) + 1;
+      sessionStorage.setItem('mps_pin_fails', String(fails));
+      if (fails >= 5) {
+        sessionStorage.setItem('mps_lock_until', String(Date.now() + 60000));
+        sessionStorage.removeItem('mps_pin_fails');
+        err.textContent = 'Too many wrong attempts. Locked for 60s.';
+      } else {
+        err.textContent = 'Incorrect PIN (' + (5 - fails) + ' attempts left).';
+      }
+    }
+  } catch (ex) {
+    err.textContent = ex && ex.message ? ex.message : 'Error verifying PIN.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Unlock';
+  }
+}
+
+function lockManager() {
+  managerPin = '';
+  document.getElementById('managerView').classList.add('hidden');
+  document.getElementById('storeView').classList.remove('hidden');
+  initStore();
+}
+
+function updateCancelCountdown() {
+  const cBtn = document.getElementById('custCancelTriggerBtn');
+  if (!cBtn) return;
+  if (!activeOrder || !activeOrder.created_at) {
+    cBtn.classList.add('hidden');
+    return;
+  }
+  const st = String(activeOrder.status || 'NEW').toUpperCase();
+  if (st === 'DELIVERED' || st === 'CANCELLED') {
+    cBtn.classList.add('hidden');
+    return;
+  }
+  const createdMs = new Date(activeOrder.created_at).getTime();
+  const elapsedSec = Math.floor((Date.now() - createdMs) / 1000);
+  const left = 60 - elapsedSec;
+  if (left > 0) {
+    cBtn.classList.remove('hidden');
+    cBtn.textContent = '✕ Cancel (' + left + 's)';
+  } else {
+    cBtn.classList.add('hidden');
+  }
+}
+setInterval(updateCancelCountdown, 1000);
+
+function askCancelCustomerOrder() {
+  if (!activeOrder) return;
+  document.getElementById('custCancelModal').classList.remove('hidden');
+}
+
+function closeCustCancelModal() {
+  document.getElementById('custCancelModal').classList.add('hidden');
+}
+
+async function confirmCustCancel() {
+  if (!activeOrder) return;
+  const btn = document.getElementById('confirmCustCancelBtn');
   btn.disabled = true;
   btn.textContent = 'Cancelling...';
   try {
