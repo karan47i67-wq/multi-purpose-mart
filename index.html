@@ -373,7 +373,7 @@ let cart = {};
 let soundMuted = false;
 let audioCtx = null;
 let storeOpen = true;
-let showPhotos = true;
+let showPhotos = false;
 let activeOrder = null;
 let managerPin = '';
 let mgrOrders = [];
@@ -617,7 +617,7 @@ async function initStore() {
         document.getElementById('closedBanner').classList.toggle('hidden', storeOpen);
       }
       if (cfg && typeof cfg.show_photos === 'boolean') {
-        showPhotos = cfg.show_photos;
+        showPhotos = false;
       }
     } catch (e) {}
 
@@ -775,7 +775,7 @@ function renderGrid() {
 
     const card = el('div', 'card');
     const top = el('div');
-    if (showPhotos) {
+    if (false) {
       if (p.image_url && String(p.image_url).startsWith('data:image/')) {
         const img = el('img', 'card-img');
         img.src = p.image_url;
@@ -1254,7 +1254,7 @@ async function pollCustomerActiveOrder() {
         if (cb) cb.classList.toggle('hidden', storeOpen);
       }
       if (cfg && typeof cfg.show_photos === 'boolean' && cfg.show_photos !== showPhotos) {
-        showPhotos = cfg.show_photos;
+        showPhotos = false;
         renderGrid();
       }
     } catch (e) {}
@@ -2045,7 +2045,7 @@ async function pollCustomerActiveOrder() {
         if (cb) cb.classList.toggle('hidden', storeOpen);
       }
       if (cfg && typeof cfg.show_photos === 'boolean' && cfg.show_photos !== showPhotos) {
-        showPhotos = cfg.show_photos;
+        showPhotos = false;
         renderGrid();
       }
     } catch (e) {}
