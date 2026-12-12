@@ -451,7 +451,7 @@ function getDirectPhotoForProduct(name) {
 }
 
 async function fetchAutoProductPhoto(name) {
-  return getDirectPhotoForProduct(name);
+  return null;
 }
 
 async function autoAssignMissingPhotos(silent) {
@@ -468,7 +468,7 @@ async function autoAssignMissingPhotos(silent) {
     const updates = [];
     for (let i = 0; i < missing.length; i++) {
       const p = missing[i];
-      const url = getDirectPhotoForProduct(p.name);
+      const url = null;
       if (url) {
         p.image_url = url;
         updates.push({ id: String(p.id), image_url: url });
