@@ -910,7 +910,7 @@ function renderActiveManagerTab(tab) {
 function renderMgrOrders() {
   const box = document.getElementById('tab-orders');
   box.innerHTML = '';
-  const live = mgrOrders.filter((o) => o.status === 'NEW' || o.status === 'VERIFIED' || o.status === 'DISPATCHED');
+  const live = mgrOrders.filter((o) => ['NEW', 'VERIFIED', 'DISPATCHED'].includes(String(o.status || 'NEW').toUpperCase()));
   if (live.length === 0) {
     const empty = el('div', 'panel', 'No pending home delivery orders.');
     empty.style.cssText = 'text-align:center;color:var(--muted)';
@@ -937,7 +937,7 @@ function renderMgrOrders() {
 
     const listBox = el('div');
     listBox.style.cssText = 'background:var(--bg);padding:8px;border-radius:8px;font-size:12px;margin-bottom:8px';
-    (o.items || []).forEach((i) => {
+    ((Array.isArray(o.items) ? o.items : [])).forEach((i) => {
       const r = el('div');
       r.style.cssText = 'display:flex;justify-content:space-between';
       r.append(el('span', '', i.qty + ' × ' + i.name), el('span', '', '₹' + (i.qty * i.price)));
@@ -954,11 +954,11 @@ function renderMgrOrders() {
     const bVer = el('button', 'btn btn-gold btn-sm', o.status === 'VERIFIED' ? '✅ Verified' : '✓ Verify Payment & Order');
     bVer.type = 'button';
     if (o.status === 'VERIFIED') bVer.disabled = true;
-    bVer.onclick = () => updateMgrOrder(o.id, 'VERIFIED');
+    bVer.onclick = () => updateMgrOrder(String(o.id), 'VERIFIED');
 
     const bDel = el('button', 'btn btn-green btn-sm', '🚚 Delivered');
     bDel.type = 'button';
-    bDel.onclick = () => updateMgrOrder(o.id, 'DELIVERED');
+    bDel.onclick = () => updateMgrOrder(String(o.id), 'DELIVERED');
 
     const bCall = el('a', 'btn btn-ghost btn-sm', '📞 Call');
     bCall.href = 'tel:' + o.phone;
@@ -966,7 +966,7 @@ function renderMgrOrders() {
 
     const bCan = el('button', 'btn btn-danger btn-sm', '✕ Cancel');
     bCan.type = 'button';
-    bCan.onclick = () => { if (confirm('Cancel this order?')) updateMgrOrder(o.id, 'CANCELLED'); };
+    bCan.onclick = () => { if (confirm('Cancel this order?')) updateMgrOrder(String(o.id), 'CANCELLED'); };
 
     actions.append(bVer, bDel, bCall, bCan);
     card.append(head, cust, addr, payTag, listBox, actions);
@@ -1304,7 +1304,7 @@ function renderMgrHistory() {
 
     const bDel = el('button', 'btn btn-danger btn-sm', '🗑️');
     bDel.type = 'button';
-    bDel.onclick = () => { if (confirm('Delete order #' + o.order_no + '?')) updateMgrOrder(o.id, 'DELETE'); };
+    bDel.onclick = () => { if (confirm('Delete order #' + o.order_no + '?')) updateMgrOrder(String(o.id), 'DELETE'); };
     r.append(info, bDel);
     p.appendChild(r);
   });
@@ -1315,7 +1315,7 @@ function renderMgrHistory() {
 function exportOrdersCsv() {
   const header = 'OrderNo,DateIST,Customer,Phone,Address,Status,TotalINR,Items\n';
   const lines = mgrOrders.map((o) => {
-    const items = (o.items || []).map((i) => i.qty + 'x ' + i.name).join(' | ');
+    const items = ((Array.isArray(o.items) ? o.items : [])).map((i) => i.qty + 'x ' + i.name).join(' | ');
     return [o.order_no, '"' + formatIST(o.created_at) + '"', '"' + o.customer_name + '"', o.phone, '"' + o.address + '"', o.status, o.total, '"' + items + '"'].join(',');
   });
   const blob = new Blob([header + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
