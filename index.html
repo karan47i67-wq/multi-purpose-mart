@@ -413,6 +413,21 @@ setInterval(() => {
 }, 5000);
 
 
+function isCustomOrderItem(it) {
+  return String(it && it.name ? it.name : '').includes('📝') || (Number(it && it.price) === 0 && String(it && it.id || '').startsWith('custom_'));
+}
+function fmtItemLinePrice(it) {
+  if (isCustomOrderItem(it) && (Number(it.price) || 0) <= 0) return 'Rate on Call';
+  return '₹' + ((Number(it.qty) || 1) * (Number(it.price) || 0));
+}
+function fmtOrderGrandTotal(items, total) {
+  const list = parseItems(items);
+  const hasCustom = list.some((it) => isCustomOrderItem(it) && (Number(it.price) || 0) <= 0);
+  const tot = Math.round(Number(total) || 0);
+  if (hasCustom && tot <= 0) return 'Rate on Call';
+  if (hasCustom) return '₹' + tot + ' + Custom';
+  return '₹' + tot;
+}
 function parseItems(raw) {
   if (Array.isArray(raw)) return raw;
   if (typeof raw === 'string') {
@@ -1002,13 +1017,13 @@ function submitOrder(e) {
   res.list.forEach((i) => {
     const r = el('div');
     r.style.cssText = 'display:flex;justify-content:space-between;margin:3px 0';
-    r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', '₹' + (i.qty * i.price)));
+    r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', fmtItemLinePrice(i)));
     rb.appendChild(r);
   });
   const hr2 = el('hr'); hr2.style.borderColor = 'var(--border)'; rb.appendChild(hr2);
   const tot = el('div');
   tot.style.cssText = 'display:flex;justify-content:space-between;font-size:15px;font-weight:900;color:var(--gold)';
-  tot.append(el('span', '', 'Total (' + res.count + ' items)'), el('span', '', '₹' + res.total));
+  tot.append(el('span', '', 'Total (' + res.count + ' items)'), el('span', '', fmtOrderGrandTotal(res.items, res.total)));
   rb.appendChild(tot);
   if (pay === 'UPI') {
     appendUpiPaymentBox(rb, res.total, 'Multipurpose Store Order');
@@ -1087,13 +1102,13 @@ async function finalConfirmOrder() {
     parseItems(savedOrder.items).forEach((i) => {
       const r = el('div');
       r.style.cssText = 'display:flex;justify-content:space-between';
-      r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', '₹' + (i.qty * i.price)));
+      r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', fmtItemLinePrice(i)));
       billBox.appendChild(r);
     });
     const hr2 = el('hr'); hr2.style.borderColor = 'var(--border)'; billBox.appendChild(hr2);
     const totRow = el('div');
     totRow.style.cssText = 'display:flex;justify-content:space-between;font-size:15px;color:var(--gold);font-weight:800';
-    totRow.append(el('span', '', 'Total'), el('span', '', '₹' + savedOrder.total));
+    totRow.append(el('span', '', 'Total'), el('span', '', fmtOrderGrandTotal(savedOrder.items, savedOrder.total)));
     billBox.appendChild(totRow);
     if (savedOrder.payment_method === 'UPI') {
       appendUpiPaymentBox(billBox, savedOrder.total, 'Order #' + savedOrder.order_no);
@@ -1122,7 +1137,7 @@ function closeConfirm() {
 function renderActiveBanner() {
   const box = document.getElementById('activeOrderBanner');
   if (!activeOrder) { box.classList.add('hidden'); return; }
-  document.getElementById('activeOrderText').textContent = 'Order #' + activeOrder.order_no + ' · ₹' + activeOrder.total + ' (' + activeOrder.customer_name + ')';
+  document.getElementById('activeOrderText').textContent = 'Order #' + activeOrder.order_no + ' · ' + fmtOrderGrandTotal(activeOrder.items, activeOrder.total) + ' (' + activeOrder.customer_name + ')';
   box.classList.remove('hidden');
 }
 
@@ -1419,12 +1434,12 @@ function renderMgrOrders() {
     (parseItems(o.items)).forEach((i) => {
       const r = el('div');
       r.style.cssText = 'display:flex;justify-content:space-between';
-      r.append(el('span', '', i.qty + ' × ' + i.name), el('span', '', '₹' + (i.qty * i.price)));
+      r.append(el('span', '', i.qty + ' × ' + i.name), el('span', '', fmtItemLinePrice(i)));
       listBox.appendChild(r);
     });
     const tot = el('div');
     tot.style.cssText = 'display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:6px;padding-top:4px;font-weight:800;color:var(--gold)';
-    tot.append(el('span', '', 'Total'), el('span', '', '₹' + o.total));
+    tot.append(el('span', '', 'Total'), el('span', '', fmtOrderGrandTotal(o.items, o.total)));
     listBox.appendChild(tot);
 
     const actions = el('div');
@@ -1546,7 +1561,7 @@ function renderPosCart() {
   }
   items.forEach((i) => {
     const r = el('div', 'row-item');
-    r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', '₹' + (i.qty * i.price)));
+    r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', fmtItemLinePrice(i)));
     box.appendChild(r);
   });
   const tot = el('div', '', 'Total: ₹' + total);
