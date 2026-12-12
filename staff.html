@@ -594,6 +594,7 @@ async function initStore() {
     if (saved) {
       activeOrder = JSON.parse(saved);
       renderActiveBanner();
+    updateCancelCountdown();
     }
   } catch (e) {}
 
@@ -957,6 +958,7 @@ async function finalConfirmOrder() {
     renderGrid();
     document.getElementById('reviewModal').classList.add('hidden');
     renderActiveBanner();
+    updateCancelCountdown();
 
     playSound('win');
     if (window.confetti) {
@@ -1019,6 +1021,7 @@ function clearSavedOrder() {
   activeOrder = null;
   try { localStorage.removeItem('mps_active_order'); } catch (e) {}
   renderActiveBanner();
+    updateCancelCountdown();
 }
 
 function openManager() {
@@ -1091,6 +1094,30 @@ function lockManager() {
   initStore();
 }
 
+function updateCancelCountdown() {
+  const cBtn = document.getElementById('custCancelTriggerBtn');
+  if (!cBtn) return;
+  if (!activeOrder || !activeOrder.created_at) {
+    cBtn.classList.add('hidden');
+    return;
+  }
+  const st = String(activeOrder.status || 'NEW').toUpperCase();
+  if (st === 'DELIVERED' || st === 'CANCELLED') {
+    cBtn.classList.add('hidden');
+    return;
+  }
+  const createdMs = new Date(activeOrder.created_at).getTime();
+  const elapsedSec = Math.floor((Date.now() - createdMs) / 1000);
+  const left = 60 - elapsedSec;
+  if (left > 0) {
+    cBtn.classList.remove('hidden');
+    cBtn.textContent = '✕ Cancel (' + left + 's)';
+  } else {
+    cBtn.classList.add('hidden');
+  }
+}
+setInterval(updateCancelCountdown, 1000);
+
 function askCancelCustomerOrder() {
   if (!activeOrder) return;
   document.getElementById('custCancelModal').classList.remove('hidden');
@@ -1107,7 +1134,14 @@ async function confirmCustCancel() {
   btn.textContent = 'Cancelling...';
   try {
     if (sb && activeOrder.id) {
-      await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
+      const { data: ok, error } = await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
+      if (error) throw error;
+      if (ok === false) {
+        closeCustCancelModal();
+        updateCancelCountdown();
+        showToast('⏳ 1-minute cancel time is over. Please call store.');
+        return;
+      }
     }
     closeCustCancelModal();
     clearSavedOrder();
@@ -1185,6 +1219,7 @@ setInterval(pollCustomerActiveOrder, 3000);
 
 initStore();
 openManager();
+updateCancelCountdown();
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 
 function switchMgrTab(tab) {
@@ -1876,6 +1911,30 @@ function renderMgrSettings() {
 
 loadSavedProfile();
 
+function updateCancelCountdown() {
+  const cBtn = document.getElementById('custCancelTriggerBtn');
+  if (!cBtn) return;
+  if (!activeOrder || !activeOrder.created_at) {
+    cBtn.classList.add('hidden');
+    return;
+  }
+  const st = String(activeOrder.status || 'NEW').toUpperCase();
+  if (st === 'DELIVERED' || st === 'CANCELLED') {
+    cBtn.classList.add('hidden');
+    return;
+  }
+  const createdMs = new Date(activeOrder.created_at).getTime();
+  const elapsedSec = Math.floor((Date.now() - createdMs) / 1000);
+  const left = 60 - elapsedSec;
+  if (left > 0) {
+    cBtn.classList.remove('hidden');
+    cBtn.textContent = '✕ Cancel (' + left + 's)';
+  } else {
+    cBtn.classList.add('hidden');
+  }
+}
+setInterval(updateCancelCountdown, 1000);
+
 function askCancelCustomerOrder() {
   if (!activeOrder) return;
   document.getElementById('custCancelModal').classList.remove('hidden');
@@ -1892,7 +1951,14 @@ async function confirmCustCancel() {
   btn.textContent = 'Cancelling...';
   try {
     if (sb && activeOrder.id) {
-      await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
+      const { data: ok, error } = await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
+      if (error) throw error;
+      if (ok === false) {
+        closeCustCancelModal();
+        updateCancelCountdown();
+        showToast('⏳ 1-minute cancel time is over. Please call store.');
+        return;
+      }
     }
     closeCustCancelModal();
     clearSavedOrder();
@@ -1970,6 +2036,7 @@ async function pollCustomerActiveOrder() {
 
 initStore();
 openManager();
+updateCancelCountdown();
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 </script>
 </body>
