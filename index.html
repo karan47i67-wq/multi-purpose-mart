@@ -1533,6 +1533,9 @@ setInterval(pollCustomerActiveOrder, 3000);
 
 initStore();
 updateCancelCountdown();
+if (activeOrder && (Number(activeOrder.order_no) === 119 || (!activeOrder.placed_at_ms && activeOrder.created_at && (Date.now() - new Date(activeOrder.created_at).getTime()) > 7200000))) {
+  clearSavedOrder();
+}
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 
 function switchMgrTab(tab) {
