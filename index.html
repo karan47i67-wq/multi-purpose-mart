@@ -1542,7 +1542,7 @@ async function refreshManagerData() {
   }
   const today = todayISTDate();
   const todaySum = mgrOrders
-    .filter((o) => o.order_date === today && o.status !== 'CANCELLED')
+    .filter((o) => o.order_date === today && (String(o.status || '').toUpperCase() === 'VERIFIED' || String(o.status || '').toUpperCase() === 'DELIVERED'))
     .reduce((s, o) => s + Math.round(Number(o.total) || 0), 0);
   document.getElementById('mgrTodaySale').textContent = '₹' + todaySum;
   document.getElementById('mgrTotalItems').textContent = String(allProducts.length);
@@ -2051,7 +2051,7 @@ function filterInvList() {
 function renderMgrHistory() {
   const box = document.getElementById('tab-history');
   box.innerHTML = '';
-  const total = mgrOrders.filter((o) => o.status !== 'CANCELLED').reduce((s, o) => s + Math.round(Number(o.total) || 0), 0);
+  const total = mgrOrders.filter((o) => String(o.status || '').toUpperCase() === 'VERIFIED' || String(o.status || '').toUpperCase() === 'DELIVERED').reduce((s, o) => s + Math.round(Number(o.total) || 0), 0);
   const p = el('div', 'panel');
 
   const top = el('div');
