@@ -1484,6 +1484,21 @@ function renderMgrInventory() {
   const p3 = el('div', 'panel');
   const h3 = el('h3', '', 'Store Inventory (' + allProducts.length + ')');
   h3.style.cssText = 'margin:0 0 8px;color:var(--gold)';
+  const actionRow = el('div');
+  actionRow.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px';
+  const autoBtn = el('button', 'btn btn-gold btn-sm', '🖼️ Auto-Fetch Photos');
+  autoBtn.id = 'autoPhotoBtn';
+  autoBtn.type = 'button';
+  autoBtn.style.flex = '1';
+  autoBtn.onclick = () => autoAssignMissingPhotos(false);
+
+  const delAllBtn = el('button', 'btn btn-danger btn-sm', '🗑️ Delete All Items');
+  delAllBtn.type = 'button';
+  delAllBtn.style.flex = '1';
+  delAllBtn.onclick = askDeleteAllItems;
+
+  actionRow.append(autoBtn, delAllBtn);
+  p3.appendChild(actionRow);
   const sInp = el('input', 'input'); sInp.id = 'invSearch'; sInp.placeholder = 'Search item...'; sInp.style.marginBottom = '8px'; sInp.oninput = filterInvList;
   const listDiv = el('div'); listDiv.id = 'invList';
   p3.append(h3, sInp, listDiv);
