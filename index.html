@@ -714,6 +714,11 @@ function editFromReview() {
 
 async function finalConfirmOrder() {
   if (!pendingDraft) return;
+  if (!storeOpen) {
+    document.getElementById('reviewModal').classList.add('hidden');
+    showToast('⚠️ Store is currently closed for delivery orders.');
+    return;
+  }
   const btn = document.getElementById('finalConfirmBtn');
   btn.disabled = true;
   btn.textContent = 'Sending Order...';
@@ -917,6 +922,16 @@ function ackOwnerCancelled() {
 }
 
 async function pollCustomerActiveOrder() {
+  if (sb) {
+    try {
+      const { data: isOpen } = await sb.rpc('get_mart_status');
+      if (typeof isOpen === 'boolean') {
+        storeOpen = isOpen;
+        const cb = document.getElementById('closedBanner');
+        if (cb) cb.classList.toggle('hidden', storeOpen);
+      }
+    } catch (e) {}
+  }
   if (!sb || !activeOrder || !activeOrder.id) return;
   try {
     const { data } = await sb.rpc('get_customer_order_status', {
@@ -958,7 +973,7 @@ setInterval(pollCustomerActiveOrder, 3000);
 
 initStore();
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
-}
+
 function switchMgrTab(tab) {
   document.querySelectorAll('#managerView .tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === tab);
@@ -1506,6 +1521,16 @@ function ackOwnerCancelled() {
 }
 
 async function pollCustomerActiveOrder() {
+  if (sb) {
+    try {
+      const { data: isOpen } = await sb.rpc('get_mart_status');
+      if (typeof isOpen === 'boolean') {
+        storeOpen = isOpen;
+        const cb = document.getElementById('closedBanner');
+        if (cb) cb.classList.toggle('hidden', storeOpen);
+      }
+    } catch (e) {}
+  }
   if (!sb || !activeOrder || !activeOrder.id) return;
   try {
     const { data } = await sb.rpc('get_customer_order_status', {

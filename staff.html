@@ -960,7 +960,7 @@ setInterval(pollCustomerActiveOrder, 3000);
 initStore();
 openManager();
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
-}
+
 function switchMgrTab(tab) {
   document.querySelectorAll('#managerView .tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === tab);
