@@ -169,18 +169,7 @@
     </section>
 
     <main class="wrap">
-      <div id="activeOrderBanner" class="panel hidden" style="border-color:var(--gold)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <div>
-            <div style="font-size:11px;color:var(--gold);font-weight:800">ACTIVE HOME DELIVERY ORDER</div>
-            <div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div>
-          </div>
-          <div style="display:flex;gap:6px">
-            
-            <button type="button" class="btn btn-ghost btn-sm" onclick="clearSavedOrder()">Dismiss</button>
-          </div>
-        </div>
-      </div>
+      <div id="activeOrderBanner" class="panel hidden" style="border-color:var(--gold)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><div id="activeOrderBadge" style="font-size:11px;color:var(--gold);font-weight:800">ACTIVE HOME DELIVERY ORDER</div><div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div></div><div style="display:flex;gap:6px"><button type="button" id="custCancelTriggerBtn" class="btn btn-danger btn-sm" onclick="askCancelCustomerOrder()">✕ Cancel Order</button><button type="button" id="custDismissBtn" class="btn btn-ghost btn-sm hidden" onclick="clearSavedOrder()">Hide</button></div></div></div>
 
       <div class="filter-row">
         <input id="searchInput" class="search-input" type="text" placeholder="Search 1,000+ store items..." oninput="resetAndRender()" />
@@ -245,6 +234,8 @@
     </div>
   </div>
 
+  <div id="custCancelModal" class="modal-bg hidden"><div class="modal" style="max-width:380px;text-align:center"><div style="font-size:34px">⚠️</div><h3 style="margin:6px 0;color:var(--gold)">Are you sure you want to cancel your order?</h3><p style="font-size:12px;color:var(--muted);margin:0 0 14px">Once cancelled, this delivery order will be stopped immediately.</p><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost w-full" onclick="closeCustCancelModal()">No, Keep Order</button><button type="button" id="confirmCustCancelBtn" class="btn btn-danger w-full" onclick="confirmCustCancel()">Yes, Cancel Order</button></div></div></div>
+<div id="ownerCancelledModal" class="modal-bg hidden"><div class="modal" style="max-width:380px;text-align:center"><div style="font-size:38px">❌</div><h3 style="margin:6px 0;color:var(--red)">Order Cancelled by Store</h3><p id="ownerCancelledMsg" style="font-size:13px;color:var(--text);margin:0 0 14px">Your order was cancelled by MULTI-PURPOSE STORE.</p><button type="button" class="btn btn-gold w-full" onclick="ackOwnerCancelled()">OK, Understood</button></div></div>
   <div id="pinModal" class="modal-bg hidden">
     <div class="modal" style="max-width:360px;text-align:center">
       <div style="font-size:32px">🔐</div>
@@ -875,7 +866,83 @@ function lockManager() {
   document.getElementById('managerView').classList.add('hidden');
   document.getElementById('storeView').classList.remove('hidden');
   loadSavedProfile();
-initStore(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
+
+function askCancelCustomerOrder() {
+  if (!activeOrder) return;
+  document.getElementById('custCancelModal').classList.remove('hidden');
+}
+
+function closeCustCancelModal() {
+  document.getElementById('custCancelModal').classList.add('hidden');
+}
+
+async function confirmCustCancel() {
+  if (!activeOrder) return;
+  const btn = document.getElementById('confirmCustCancelBtn');
+  btn.disabled = true;
+  btn.textContent = 'Cancelling...';
+  try {
+    if (sb && activeOrder.id) {
+      await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
+    }
+    closeCustCancelModal();
+    clearSavedOrder();
+    showToast('Your order has been cancelled.');
+  } catch (e) {
+    showToast('Could not cancel right now.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Yes, Cancel Order';
+  }
+}
+
+function ackOwnerCancelled() {
+  document.getElementById('ownerCancelledModal').classList.add('hidden');
+  clearSavedOrder();
+}
+
+async function pollCustomerActiveOrder() {
+  if (!sb || !activeOrder || !activeOrder.id) return;
+  try {
+    const { data } = await sb.rpc('get_customer_order_status', {
+      p_id: String(activeOrder.id),
+      p_phone: String(activeOrder.phone || '')
+    });
+    if (!data) return;
+    const st = String(data.status || 'NEW').toUpperCase();
+    if (st === 'CANCELLED') {
+      document.getElementById('ownerCancelledMsg').textContent =
+        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (₹' + (data.total || activeOrder.total) + ') was cancelled by MULTI-PURPOSE STORE.';
+      document.getElementById('ownerCancelledModal').classList.remove('hidden');
+      clearSavedOrder();
+      return;
+    }
+    activeOrder.status = st;
+    try { localStorage.setItem('mps_active_order', JSON.stringify(activeOrder)); } catch (e) {}
+    const badge = document.getElementById('activeOrderBadge');
+    const cBtn = document.getElementById('custCancelTriggerBtn');
+    const dBtn = document.getElementById('custDismissBtn');
+    if (badge) {
+      if (st === 'VERIFIED') {
+        badge.textContent = '✅ VERIFIED BY STORE · PREPARING DELIVERY';
+        badge.style.color = 'var(--green)';
+      } else if (st === 'DELIVERED') {
+        badge.textContent = '🎉 ORDER DELIVERED!';
+        badge.style.color = 'var(--green)';
+        if (cBtn) cBtn.classList.add('hidden');
+        if (dBtn) dBtn.classList.remove('hidden');
+      } else {
+        badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
+        badge.style.color = 'var(--gold)';
+      }
+    }
+  } catch (e) {}
+}
+
+setInterval(pollCustomerActiveOrder, 3000);
+
+initStore();
+pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 }
 function switchMgrTab(tab) {
   document.querySelectorAll('#managerView .tab').forEach((b) => {
@@ -1384,7 +1451,83 @@ function renderMgrSettings() {
 }
 
 loadSavedProfile();
-initStore(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
+
+function askCancelCustomerOrder() {
+  if (!activeOrder) return;
+  document.getElementById('custCancelModal').classList.remove('hidden');
+}
+
+function closeCustCancelModal() {
+  document.getElementById('custCancelModal').classList.add('hidden');
+}
+
+async function confirmCustCancel() {
+  if (!activeOrder) return;
+  const btn = document.getElementById('confirmCustCancelBtn');
+  btn.disabled = true;
+  btn.textContent = 'Cancelling...';
+  try {
+    if (sb && activeOrder.id) {
+      await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
+    }
+    closeCustCancelModal();
+    clearSavedOrder();
+    showToast('Your order has been cancelled.');
+  } catch (e) {
+    showToast('Could not cancel right now.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Yes, Cancel Order';
+  }
+}
+
+function ackOwnerCancelled() {
+  document.getElementById('ownerCancelledModal').classList.add('hidden');
+  clearSavedOrder();
+}
+
+async function pollCustomerActiveOrder() {
+  if (!sb || !activeOrder || !activeOrder.id) return;
+  try {
+    const { data } = await sb.rpc('get_customer_order_status', {
+      p_id: String(activeOrder.id),
+      p_phone: String(activeOrder.phone || '')
+    });
+    if (!data) return;
+    const st = String(data.status || 'NEW').toUpperCase();
+    if (st === 'CANCELLED') {
+      document.getElementById('ownerCancelledMsg').textContent =
+        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (₹' + (data.total || activeOrder.total) + ') was cancelled by MULTI-PURPOSE STORE.';
+      document.getElementById('ownerCancelledModal').classList.remove('hidden');
+      clearSavedOrder();
+      return;
+    }
+    activeOrder.status = st;
+    try { localStorage.setItem('mps_active_order', JSON.stringify(activeOrder)); } catch (e) {}
+    const badge = document.getElementById('activeOrderBadge');
+    const cBtn = document.getElementById('custCancelTriggerBtn');
+    const dBtn = document.getElementById('custDismissBtn');
+    if (badge) {
+      if (st === 'VERIFIED') {
+        badge.textContent = '✅ VERIFIED BY STORE · PREPARING DELIVERY';
+        badge.style.color = 'var(--green)';
+      } else if (st === 'DELIVERED') {
+        badge.textContent = '🎉 ORDER DELIVERED!';
+        badge.style.color = 'var(--green)';
+        if (cBtn) cBtn.classList.add('hidden');
+        if (dBtn) dBtn.classList.remove('hidden');
+      } else {
+        badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
+        badge.style.color = 'var(--gold)';
+      }
+    }
+  } catch (e) {}
+}
+
+setInterval(pollCustomerActiveOrder, 3000);
+
+initStore();
+pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 </script>
 </body>
 </html>

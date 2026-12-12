@@ -154,7 +154,7 @@
     </div>
     <div class="tb-actions">
       <button type="button" id="soundBtn" class="btn btn-ghost btn-sm" onclick="toggleSound()">🔊 Sound</button>
-      <span style="font-size:12px;color:var(--gold);font-weight:800">OWNER PANEL</span>
+      
     </div>
   </header>
 
@@ -169,18 +169,7 @@
     </section>
 
     <main class="wrap">
-      <div id="activeOrderBanner" class="panel hidden" style="border-color:var(--gold)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <div>
-            <div style="font-size:11px;color:var(--gold);font-weight:800">ACTIVE HOME DELIVERY ORDER</div>
-            <div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div>
-          </div>
-          <div style="display:flex;gap:6px">
-            
-            <button type="button" class="btn btn-ghost btn-sm" onclick="clearSavedOrder()">Dismiss</button>
-          </div>
-        </div>
-      </div>
+      <div id="activeOrderBanner" class="panel hidden" style="border-color:var(--gold)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><div id="activeOrderBadge" style="font-size:11px;color:var(--gold);font-weight:800">ACTIVE HOME DELIVERY ORDER</div><div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div></div><div style="display:flex;gap:6px"><button type="button" id="custCancelTriggerBtn" class="btn btn-danger btn-sm" onclick="askCancelCustomerOrder()">✕ Cancel Order</button><button type="button" id="custDismissBtn" class="btn btn-ghost btn-sm hidden" onclick="clearSavedOrder()">Hide</button></div></div></div>
 
       <div class="filter-row">
         <input id="searchInput" class="search-input" type="text" placeholder="Search 1,000+ store items..." oninput="resetAndRender()" />
@@ -245,6 +234,9 @@
     </div>
   </div>
 
+  <div id="custCancelModal" class="modal-bg hidden"><div class="modal" style="max-width:380px;text-align:center"><div style="font-size:34px">⚠️</div><h3 style="margin:6px 0;color:var(--gold)">Are you sure you want to cancel your order?</h3><p style="font-size:12px;color:var(--muted);margin:0 0 14px">Once cancelled, this delivery order will be stopped immediately.</p><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost w-full" onclick="closeCustCancelModal()">No, Keep Order</button><button type="button" id="confirmCustCancelBtn" class="btn btn-danger w-full" onclick="confirmCustCancel()">Yes, Cancel Order</button></div></div></div>
+<div id="ownerCancelledModal" class="modal-bg hidden"><div class="modal" style="max-width:380px;text-align:center"><div style="font-size:38px">❌</div><h3 style="margin:6px 0;color:var(--red)">Order Cancelled by Store</h3><p id="ownerCancelledMsg" style="font-size:13px;color:var(--text);margin:0 0 14px">Your order was cancelled by MULTI-PURPOSE STORE.</p><button type="button" class="btn btn-gold w-full" onclick="ackOwnerCancelled()">OK, Understood</button></div></div>
+  <div id="staffCancelModal" class="modal-bg hidden"><div class="modal" style="max-width:380px;text-align:center"><div style="font-size:34px">⚠️</div><h3 id="staffCancelTitle" style="margin:6px 0;color:var(--gold)">Are you sure you want to cancel this order?</h3><p style="font-size:12px;color:var(--muted);margin:0 0 14px">The customer will be notified immediately on their screen.</p><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost w-full" onclick="closeStaffCancelModal()">Keep Order</button><button type="button" id="confirmStaffCancelBtn" class="btn btn-danger w-full" onclick="executeStaffCancel()">Yes, Cancel Order</button></div></div></div>
   <div id="pinModal" class="modal-bg hidden">
     <div class="modal" style="max-width:360px;text-align:center">
       <div style="font-size:32px">🔐</div>
@@ -324,7 +316,7 @@ setInterval(() => {
   if (managerPin && !document.getElementById('managerView').classList.contains('hidden')) {
     refreshManagerData(true);
   }
-}, 3000);
+}, 2500);
 
 
 function el(tag, cls, text) {
@@ -591,7 +583,19 @@ function updateCartBar() {
   }
 }
 
+
+function loadSavedProfile() {
+  try {
+    const prof = JSON.parse(localStorage.getItem('mps_cust_profile') || '{}');
+    if (prof.name && document.getElementById('custName')) document.getElementById('custName').value = prof.name;
+    if (prof.phone && document.getElementById('custPhone')) document.getElementById('custPhone').value = prof.phone;
+    if (prof.address && document.getElementById('custAddress')) document.getElementById('custAddress').value = prof.address;
+    if (prof.pay && document.getElementById('custPay')) document.getElementById('custPay').value = prof.pay;
+  } catch (e) {}
+}
+
 function openCheckout() {
+  loadSavedProfile();
   const res = getCartTotals();
   if (res.count <= 0) return;
   const box = document.getElementById('cartList');
@@ -862,8 +866,85 @@ function lockManager() {
   managerPin = '';
   document.getElementById('managerView').classList.add('hidden');
   document.getElementById('storeView').classList.remove('hidden');
-  initStore();
-openManager(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
+  loadSavedProfile();
+
+function askCancelCustomerOrder() {
+  if (!activeOrder) return;
+  document.getElementById('custCancelModal').classList.remove('hidden');
+}
+
+function closeCustCancelModal() {
+  document.getElementById('custCancelModal').classList.add('hidden');
+}
+
+async function confirmCustCancel() {
+  if (!activeOrder) return;
+  const btn = document.getElementById('confirmCustCancelBtn');
+  btn.disabled = true;
+  btn.textContent = 'Cancelling...';
+  try {
+    if (sb && activeOrder.id) {
+      await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
+    }
+    closeCustCancelModal();
+    clearSavedOrder();
+    showToast('Your order has been cancelled.');
+  } catch (e) {
+    showToast('Could not cancel right now.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Yes, Cancel Order';
+  }
+}
+
+function ackOwnerCancelled() {
+  document.getElementById('ownerCancelledModal').classList.add('hidden');
+  clearSavedOrder();
+}
+
+async function pollCustomerActiveOrder() {
+  if (!sb || !activeOrder || !activeOrder.id) return;
+  try {
+    const { data } = await sb.rpc('get_customer_order_status', {
+      p_id: String(activeOrder.id),
+      p_phone: String(activeOrder.phone || '')
+    });
+    if (!data) return;
+    const st = String(data.status || 'NEW').toUpperCase();
+    if (st === 'CANCELLED') {
+      document.getElementById('ownerCancelledMsg').textContent =
+        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (₹' + (data.total || activeOrder.total) + ') was cancelled by MULTI-PURPOSE STORE.';
+      document.getElementById('ownerCancelledModal').classList.remove('hidden');
+      clearSavedOrder();
+      return;
+    }
+    activeOrder.status = st;
+    try { localStorage.setItem('mps_active_order', JSON.stringify(activeOrder)); } catch (e) {}
+    const badge = document.getElementById('activeOrderBadge');
+    const cBtn = document.getElementById('custCancelTriggerBtn');
+    const dBtn = document.getElementById('custDismissBtn');
+    if (badge) {
+      if (st === 'VERIFIED') {
+        badge.textContent = '✅ VERIFIED BY STORE · PREPARING DELIVERY';
+        badge.style.color = 'var(--green)';
+      } else if (st === 'DELIVERED') {
+        badge.textContent = '🎉 ORDER DELIVERED!';
+        badge.style.color = 'var(--green)';
+        if (cBtn) cBtn.classList.add('hidden');
+        if (dBtn) dBtn.classList.remove('hidden');
+      } else {
+        badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
+        badge.style.color = 'var(--gold)';
+      }
+    }
+  } catch (e) {}
+}
+
+setInterval(pollCustomerActiveOrder, 3000);
+
+initStore();
+openManager();
+pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 }
 function switchMgrTab(tab) {
   document.querySelectorAll('#managerView .tab').forEach((b) => {
@@ -875,26 +956,76 @@ function switchMgrTab(tab) {
   renderActiveManagerTab(tab);
 }
 
-async function refreshManagerData() {
-  if (!sb || !managerPin) return;
+let pendingCancelOrderId = null;
+
+function askStaffCancel(id, orderNo) {
+  pendingCancelOrderId = String(id);
+  document.getElementById('staffCancelTitle').textContent = 'Are you sure you want to cancel Order #' + orderNo + '?';
+  document.getElementById('staffCancelModal').classList.remove('hidden');
+}
+
+function closeStaffCancelModal() {
+  pendingCancelOrderId = null;
+  document.getElementById('staffCancelModal').classList.add('hidden');
+}
+
+async function executeStaffCancel() {
+  if (!pendingCancelOrderId) return;
+  const targetId = pendingCancelOrderId;
+  const btn = document.getElementById('confirmStaffCancelBtn');
+  btn.disabled = true;
+  btn.textContent = 'Cancelling...';
   try {
-    const { data: prods } = await sb.from('products').select('*').order('name', { ascending: true }).range(0, 2999);
-    if (Array.isArray(prods)) allProducts = prods;
-    const { data: ords } = await sb.rpc('mart_get_orders', { p_pin: managerPin });
-    if (Array.isArray(ords)) mgrOrders = ords;
-  } catch (e) {
-    showToast('Sync warning');
+    mgrOrders = mgrOrders.map((o) => String(o.id) === targetId ? Object.assign({}, o, { status: 'CANCELLED' }) : o);
+    closeStaffCancelModal();
+    updateMgrSummaryCards();
+    renderMgrOrders();
+    await updateMgrOrder(targetId, 'CANCELLED');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Yes, Cancel Order';
   }
+}
+
+function updateMgrSummaryCards() {
   const today = todayISTDate();
   const todaySum = mgrOrders
-    .filter((o) => o.order_date === today && o.status !== 'CANCELLED')
-    .reduce((s, o) => s + Math.round(Number(o.total) || 0), 0);
+    .filter((o) => o.order_date === today && String(o.status || '').toUpperCase() !== 'CANCELLED')
+    .reduce((sum, o) => sum + Math.round(Number(o.total) || 0), 0);
   document.getElementById('mgrTodaySale').textContent = '₹' + todaySum;
   document.getElementById('mgrTotalItems').textContent = String(allProducts.length);
+  const liveCount = mgrOrders.filter((o) => ['NEW', 'VERIFIED', 'DISPATCHED'].includes(String(o.status || 'NEW').toUpperCase())).length;
+  const liveTab = document.querySelector('#managerView .tab[data-tab="orders"]');
+  if (liveTab) liveTab.textContent = liveCount > 0 ? 'Live Orders (' + liveCount + ')' : 'Live Orders';
+}
 
+async function refreshManagerData(silent) {
+  if (!sb || !managerPin) return;
+  try {
+    const { data: prods } = await sb.from('products').select('*').order('name', { ascending: true }).range(0, 4999);
+    if (Array.isArray(prods)) allProducts = prods;
+    const { data: ords } = await sb.rpc('mart_get_orders', { p_pin: managerPin });
+    if (Array.isArray(ords)) {
+      if (!ordersPrimed) {
+        ords.forEach((o) => knownOrderIds.add(String(o.id)));
+        ordersPrimed = true;
+      } else {
+        const fresh = ords.filter((o) => !knownOrderIds.has(String(o.id)));
+        ords.forEach((o) => knownOrderIds.add(String(o.id)));
+        if (fresh.length > 0) {
+          playSound('win');
+          showToast('🔔 New Order #' + fresh[0].order_no + ' (₹' + fresh[0].total + ')!');
+        }
+      }
+      mgrOrders = ords;
+    }
+  } catch (e) {
+    if (!silent) showToast('Sync warning');
+  }
+  updateMgrSummaryCards();
   const activeTabEl = document.querySelector('#managerView .tab.active');
   const curTab = activeTabEl ? activeTabEl.dataset.tab : 'orders';
-  if (!silent || curTab === 'orders') {
+  if (!silent || curTab === 'orders' || curTab === 'history') {
     renderActiveManagerTab(curTab);
   }
 }
@@ -906,79 +1037,78 @@ function renderActiveManagerTab(tab) {
   if (tab === 'history') renderMgrHistory();
   if (tab === 'settings') renderMgrSettings();
 }
-
 function renderMgrOrders() {
   const box = document.getElementById('tab-orders');
+  if (!box) return;
   box.innerHTML = '';
   const live = mgrOrders.filter((o) => ['NEW', 'VERIFIED', 'DISPATCHED'].includes(String(o.status || 'NEW').toUpperCase()));
   if (live.length === 0) {
-    const empty = el('div', 'panel', 'No pending home delivery orders.');
+    const empty = el('div', 'panel', 'No pending home delivery orders. New orders appear here automatically!');
     empty.style.cssText = 'text-align:center;color:var(--muted)';
     box.appendChild(empty);
     return;
   }
   live.forEach((o) => {
+    const st = String(o.status || 'NEW').toUpperCase();
     const card = el('div', 'panel');
-    const head = el('div');
-    head.style.cssText = 'display:flex;justify-content:space-between;align-items:center';
-    const title = el('strong', '', 'ORDER #' + o.order_no);
-    title.style.cssText = 'color:var(--gold);font-size:16px';
-    const tm = el('span', '', formatIST(o.created_at));
-    tm.style.cssText = 'font-size:11px;color:var(--muted)';
+    card.style.borderColor = st === 'VERIFIED' ? 'var(--green)' : 'var(--gold)';
+    const head = el('div'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center';
+    const title = el('strong', '', 'ORDER #' + o.order_no); title.style.cssText = 'color:var(--gold);font-size:16px';
+    const tm = el('span', '', formatIST(o.created_at)); tm.style.cssText = 'font-size:11px;color:var(--muted)';
     head.append(title, tm);
 
-    const cust = el('div', '', o.customer_name + ' · 📞 ' + o.phone);
-    cust.style.cssText = 'font-weight:800;margin-top:4px';
+    const cust = el('div', '', o.customer_name + ' · 📞 ' + o.phone); cust.style.cssText = 'font-weight:800;margin-top:4px';
+    const addr = el('div', '', '📍 ' + o.address); addr.style.cssText = 'font-size:12px;color:var(--muted);margin:3px 0 4px';
+    const payTag = el('div', '', (o.payment_method === 'UPI' ? '📲 UPI PAYMENT' : '💵 CASH ON DELIVERY') + (st === 'VERIFIED' ? ' · ✅ VERIFIED BY OWNER' : ' · ⏳ CALL & VERIFY'));
+    payTag.style.cssText = 'font-size:11px;font-weight:800;margin-bottom:6px;color:' + (st === 'VERIFIED' ? 'var(--green)' : 'var(--gold)');
 
-    const addr = el('div', '', '📍 ' + o.address);
-    const payTag = el('div', '', (o.payment_method === 'UPI' ? '📲 UPI PAYMENT' : '💵 CASH ON DELIVERY') + (o.status === 'VERIFIED' || o.payment_verified ? ' · ✅ VERIFIED BY OWNER' : ' · ⏳ CALL & VERIFY'));
-    payTag.style.cssText = 'font-size:11px;font-weight:800;margin-bottom:6px;color:' + (o.status === 'VERIFIED' || o.payment_verified ? 'var(--green)' : 'var(--gold)');
-    addr.style.cssText = 'font-size:12px;color:var(--muted);margin:3px 0 8px';
-
-    const listBox = el('div');
-    listBox.style.cssText = 'background:var(--bg);padding:8px;border-radius:8px;font-size:12px;margin-bottom:8px';
-    ((Array.isArray(o.items) ? o.items : [])).forEach((i) => {
-      const r = el('div');
-      r.style.cssText = 'display:flex;justify-content:space-between';
+    const listBox = el('div'); listBox.style.cssText = 'background:var(--bg);padding:8px;border-radius:8px;font-size:12px;margin-bottom:8px';
+    (Array.isArray(o.items) ? o.items : []).forEach((i) => {
+      const r = el('div'); r.style.cssText = 'display:flex;justify-content:space-between';
       r.append(el('span', '', i.qty + ' × ' + i.name), el('span', '', '₹' + (i.qty * i.price)));
       listBox.appendChild(r);
     });
-    const tot = el('div');
-    tot.style.cssText = 'display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:6px;padding-top:4px;font-weight:800;color:var(--gold)';
+    const tot = el('div'); tot.style.cssText = 'display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:6px;padding-top:4px;font-weight:800;color:var(--gold)';
     tot.append(el('span', '', 'Total'), el('span', '', '₹' + o.total));
     listBox.appendChild(tot);
 
-    const actions = el('div');
-    actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
-
-    const bVer = el('button', 'btn btn-gold btn-sm', o.status === 'VERIFIED' ? '✅ Verified' : '✓ Verify Payment & Order');
-    bVer.type = 'button';
-    if (o.status === 'VERIFIED') bVer.disabled = true;
+    const actions = el('div'); actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
+    const bVer = el('button', 'btn btn-gold btn-sm', st === 'VERIFIED' ? '✅ Verified' : '✓ Verify Payment & Order');
+    bVer.type = 'button'; if (st === 'VERIFIED') bVer.disabled = true;
     bVer.onclick = () => updateMgrOrder(String(o.id), 'VERIFIED');
 
     const bDel = el('button', 'btn btn-green btn-sm', '🚚 Delivered');
-    bDel.type = 'button';
-    bDel.onclick = () => updateMgrOrder(String(o.id), 'DELIVERED');
+    bDel.type = 'button'; bDel.onclick = () => updateMgrOrder(String(o.id), 'DELIVERED');
+
+    const bPrt = el('button', 'btn btn-ghost btn-sm', '🖨️ Print');
+    bPrt.type = 'button'; bPrt.onclick = () => printSlip(o);
 
     const bCall = el('a', 'btn btn-ghost btn-sm', '📞 Call');
-    bCall.href = 'tel:' + o.phone;
-    bCall.style.textDecoration = 'none';
+    bCall.href = 'tel:' + o.phone; bCall.style.textDecoration = 'none';
 
     const bCan = el('button', 'btn btn-danger btn-sm', '✕ Cancel');
-    bCan.type = 'button';
-    bCan.onclick = () => { if (confirm('Cancel this order?')) updateMgrOrder(String(o.id), 'CANCELLED'); };
+    bCan.type = 'button'; bCan.onclick = () => askStaffCancel(o.id, o.order_no);
 
-    actions.append(bVer, bDel, bCall, bCan);
+    actions.append(bVer, bDel, bPrt, bCall, bCan);
     card.append(head, cust, addr, payTag, listBox, actions);
     box.appendChild(card);
   });
 }
 
+function printSlip(o) {
+  const w = window.open('', '_blank', 'width=320,height=520');
+  if (!w) return;
+  const lt = String.fromCharCode(60), gt = String.fromCharCode(62);
+  const rows = (Array.isArray(o.items) ? o.items : []).map((i) => lt + 'tr' + gt + lt + 'td' + gt + i.qty + 'x ' + i.name + lt + '/td' + gt + lt + 'td style="text-align:right"' + gt + '₹' + (i.qty * i.price) + lt + '/td' + gt + lt + '/tr' + gt).join('');
+  w.document.write(lt + 'html' + gt + lt + 'body style="font-family:monospace;padding:12px;width:260px"' + gt + lt + 'h3 style="text-align:center;margin:0"' + gt + 'MULTI-PURPOSE STORE' + lt + '/h3' + gt + lt + 'p style="text-align:center;margin:4px 0"' + gt + 'Patti Rawal Ki, Rurka Kalan' + lt + '/p' + gt + lt + 'hr/' + gt + lt + 'h2 style="text-align:center;margin:6px 0"' + gt + 'ORDER #' + o.order_no + lt + '/h2' + gt + lt + 'p' + gt + 'Customer: ' + o.customer_name + lt + 'br/' + gt + 'Phone: ' + o.phone + lt + 'br/' + gt + 'Address: ' + o.address + lt + '/p' + gt + lt + 'hr/' + gt + lt + 'table style="width:100%;font-size:12px"' + gt + rows + lt + '/table' + gt + lt + 'hr/' + gt + lt + 'h3 style="text-align:right"' + gt + 'TOTAL: ₹' + o.total + lt + '/h3' + gt + lt + 'script' + gt + 'window.print();setTimeout(()=>window.close(),500);' + lt + '/script' + gt + lt + '/body' + gt + lt + '/html' + gt);
+  w.document.close();
+}
+
 async function updateMgrOrder(id, status) {
   try {
-    await sb.rpc('mart_update_order', { p_pin: managerPin, p_id: id, p_status: status });
+    await sb.rpc('mart_update_order', { p_pin: managerPin, p_id: String(id), p_status: status });
     showToast('Order updated: ' + status);
-    refreshManagerData();
+    await refreshManagerData(false);
   } catch (e) {
     showToast(e && e.message ? e.message : 'Failed to update');
   }
@@ -1289,7 +1419,7 @@ function renderMgrHistory() {
     if (!confirm('Final Confirmation: Delete permanently?')) return;
     await updateMgrOrder(null, 'CLEAR_ALL');
   };
-  btns.append(bCsv, bClr);
+  const bPrtH = el('button', 'btn btn-ghost btn-sm', '🖨️ Print History'); bPrtH.type = 'button'; bPrtH.onclick = () => window.print(); btns.append(bPrtH, bCsv, bClr);
   top.append(left, btns);
   p.appendChild(top);
 
@@ -1371,8 +1501,85 @@ function renderMgrSettings() {
   box.append(p1, p2);
 }
 
+loadSavedProfile();
+
+function askCancelCustomerOrder() {
+  if (!activeOrder) return;
+  document.getElementById('custCancelModal').classList.remove('hidden');
+}
+
+function closeCustCancelModal() {
+  document.getElementById('custCancelModal').classList.add('hidden');
+}
+
+async function confirmCustCancel() {
+  if (!activeOrder) return;
+  const btn = document.getElementById('confirmCustCancelBtn');
+  btn.disabled = true;
+  btn.textContent = 'Cancelling...';
+  try {
+    if (sb && activeOrder.id) {
+      await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
+    }
+    closeCustCancelModal();
+    clearSavedOrder();
+    showToast('Your order has been cancelled.');
+  } catch (e) {
+    showToast('Could not cancel right now.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Yes, Cancel Order';
+  }
+}
+
+function ackOwnerCancelled() {
+  document.getElementById('ownerCancelledModal').classList.add('hidden');
+  clearSavedOrder();
+}
+
+async function pollCustomerActiveOrder() {
+  if (!sb || !activeOrder || !activeOrder.id) return;
+  try {
+    const { data } = await sb.rpc('get_customer_order_status', {
+      p_id: String(activeOrder.id),
+      p_phone: String(activeOrder.phone || '')
+    });
+    if (!data) return;
+    const st = String(data.status || 'NEW').toUpperCase();
+    if (st === 'CANCELLED') {
+      document.getElementById('ownerCancelledMsg').textContent =
+        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (₹' + (data.total || activeOrder.total) + ') was cancelled by MULTI-PURPOSE STORE.';
+      document.getElementById('ownerCancelledModal').classList.remove('hidden');
+      clearSavedOrder();
+      return;
+    }
+    activeOrder.status = st;
+    try { localStorage.setItem('mps_active_order', JSON.stringify(activeOrder)); } catch (e) {}
+    const badge = document.getElementById('activeOrderBadge');
+    const cBtn = document.getElementById('custCancelTriggerBtn');
+    const dBtn = document.getElementById('custDismissBtn');
+    if (badge) {
+      if (st === 'VERIFIED') {
+        badge.textContent = '✅ VERIFIED BY STORE · PREPARING DELIVERY';
+        badge.style.color = 'var(--green)';
+      } else if (st === 'DELIVERED') {
+        badge.textContent = '🎉 ORDER DELIVERED!';
+        badge.style.color = 'var(--green)';
+        if (cBtn) cBtn.classList.add('hidden');
+        if (dBtn) dBtn.classList.remove('hidden');
+      } else {
+        badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
+        badge.style.color = 'var(--gold)';
+      }
+    }
+  } catch (e) {}
+}
+
+setInterval(pollCustomerActiveOrder, 3000);
+
 initStore();
-openManager(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
+openManager();
+pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 </script>
 </body>
 </html>
