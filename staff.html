@@ -725,10 +725,20 @@ function renderGrid() {
       qbox.append(bMin, el('strong', '', String(qty)), bPlus);
       foot.appendChild(qbox);
     } else {
+      const btnWrap = el('div');
+      btnWrap.style.cssText = 'display:flex;gap:4px;align-items:center';
+      if (isLooseKgItem(p)) {
+        const wBtn = el('button', 'btn btn-ghost btn-sm', '⚖️');
+        wBtn.type = 'button';
+        wBtn.title = 'Select 250g / 500g / 1kg';
+        wBtn.onclick = () => openWeightPicker(p);
+        btnWrap.appendChild(wBtn);
+      }
       const bAdd = el('button', 'btn btn-gold btn-sm', '+ Add');
       bAdd.type = 'button';
       bAdd.onclick = () => changeQty(p.id, 1);
-      foot.appendChild(bAdd);
+      btnWrap.appendChild(bAdd);
+      foot.appendChild(btnWrap);
     }
 
     card.append(top, foot);
