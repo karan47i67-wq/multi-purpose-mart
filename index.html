@@ -351,7 +351,7 @@ function playSound(type) {
     if (!audioCtx) audioCtx = new AC();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const now = audioCtx.currentTime;
-    const notes = type === 'win' ? [523, 659, 784, 1046] :;
+    const notes = type === 'win' ? [523, 659, 784, 1046] : [520];
     notes.forEach((freq, i) => {
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
@@ -815,7 +815,7 @@ function lockManager() {
   managerPin = '';
   document.getElementById('managerView').classList.add('hidden');
   document.getElementById('storeView').classList.remove('hidden');
-  initStore();
+  initStore(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 }
 function switchMgrTab(tab) {
   document.querySelectorAll('#managerView .tab').forEach((b) => {
@@ -1528,7 +1528,7 @@ function renderMgrSettings() {
   box.append(p1, p2);
 }
 
-initStore();
+initStore(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 </script>
 </body>
 </html>
