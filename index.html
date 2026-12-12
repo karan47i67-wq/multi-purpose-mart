@@ -776,7 +776,7 @@ function renderGrid() {
     const card = el('div', 'card');
     const top = el('div');
     if (showPhotos) {
-      if (p.image_url) {
+      if (p.image_url && String(p.image_url).startsWith('data:image/')) {
         const img = el('img', 'card-img');
         img.src = p.image_url;
         img.alt = p.name;
@@ -1629,7 +1629,7 @@ function renderMgrInventory() {
   delAllBtn.style.flex = '1';
   delAllBtn.onclick = askDeleteAllItems;
 
-  actionRow.append(autoBtn, delAllBtn);
+  actionRow.append(delAllBtn);
   p3.appendChild(actionRow);
   const sInp = el('input', 'input'); sInp.id = 'invSearch'; sInp.placeholder = 'Search item...'; sInp.style.marginBottom = '8px'; sInp.oninput = filterInvList;
   const listDiv = el('div'); listDiv.id = 'invList';
@@ -1755,9 +1755,8 @@ async function runBulkImport() {
 
     if (taEl) taEl.value = '';
     const skipMsg = skipped > 0 ? ' (' + skipped + ' invalid lines skipped)' : '';
-    showToast('✅ ' + totalImported + ' items added! Auto-attaching photos...');
+    showToast('✅ ' + totalImported + ' items added accurately!' + skipMsg);
     await refreshManagerData(false);
-    autoAssignMissingPhotos(false);
   } catch (err) {
     showToast('❌ Error: ' + (err && err.message ? err.message : 'Check PIN or Network'));
   } finally {
