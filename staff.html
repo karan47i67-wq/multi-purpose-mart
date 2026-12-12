@@ -677,6 +677,17 @@ function loadMore() {
   renderGrid();
 }
 
+function catIcon(c) {
+  const k = String(c || '').toLowerCase();
+  if (k.includes('grocery')) return '🛒';
+  if (k.includes('stationery')) return '📓';
+  if (k.includes('cosmetic')) return '💄';
+  if (k.includes('gift') || k.includes('toy')) return '🎁';
+  if (k.includes('household')) return '🧼';
+  if (k.includes('service')) return '🛠️';
+  return '🛍️';
+}
+
 function isLooseKgItem(p) {
   return /\b1\s*kg\b/i.test(String(p && p.name ? p.name : ''));
 }
