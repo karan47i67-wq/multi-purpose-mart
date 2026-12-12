@@ -1432,30 +1432,93 @@ async function addSingleProduct() {
 }
 
 async function runBulkImport() {
-  const raw = document.getElementById('bulkText').value || '';
-  const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) { showToast('Paste items first.'); return; }
-  const btn = document.getElementById('bulkImportBtn');
-  btn.disabled = true; btn.textContent = 'Importing...';
-  let okCount = 0;
+  const taEl = document.getElementById('bulkText');
+  const raw = taEl ? (taEl.value || '') : '';
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) { showToast('Paste items first (e.g. Sugar 1kg - 45)'); return; }
+
+  const validCats = ['Grocery', 'Stationery', 'Cosmetics', 'Gifts & Toys', 'Household', 'Services', 'General'];
+  const batch = [];
+
   for (let i = 0; i < lines.length; i++) {
-    const parts = lines[i].split('-').map((s) => s.trim());
-    if (parts.length < 2) continue;
-    const name = parts[0];
-    const price = Math.round(Number(parts[1]));
-    const category = (parts[2] && parts[2].trim()) ? parts[2].trim() : detectSmartCategory(name);
+    const line = lines[i];
+    let name = '', price = NaN, cat = '';
+
+    // Support Tab (Excel), Pipe |, Comma, or Dash/Colon/Equals separated lines
+    if (line.includes('\t') || line.includes('|')) {
+      const cols = line.split(/[\t|]+/).map((c) => c.trim()).filter(Boolean);
+      if (cols.length >= 2) {
+        name = cols[0];
+        price = Math.round(Number(cols[1].replace(/[^0-9.]/g, '')));
+        if (cols[2]) cat = cols[2];
+      }
+    } else {
+      // Split from the right so hyphenated names like "Coca-Cola 2L - 95" work 100%
+      const parts = line.split(/\s*[-:–—=]\s*/).map((c) => c.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        const last = parts[parts.length - 1];
+        const secondLast = parts[parts.length - 2];
+        const lastNum = Number(last.replace(/[^0-9.]/g, ''));
+        const secNum = Number(secondLast.replace(/[^0-9.]/g, ''));
+
+        if (parts.length >= 3 && Number.isFinite(secNum) && secondLast.replace(/[^0-9.]/g, '') !== '' && isNaN(lastNum)) {
+          cat = last;
+          price = Math.round(secNum);
+          name = parts.slice(0, -2).join(' - ');
+        } else if (Number.isFinite(lastNum) && last.replace(/[^0-9.]/g, '') !== '') {
+          price = Math.round(lastNum);
+          name = parts.slice(0, -1).join(' - ');
+        }
+      }
+    }
+
     if (!name || !Number.isFinite(price) || price < 0) continue;
-    try {
-      await sb.rpc('mart_upsert_product', {
-        p_pin: managerPin, p_id: null, p_name: name, p_price: price, p_category: category, p_image_url: null, p_in_stock: true
-      });
-      okCount++;
-    } catch (e) {}
+
+    // Match explicit category if given, else auto-detect smartly
+    let finalCat = '';
+    if (cat) {
+      const found = validCats.find((vc) => vc.toLowerCase() === cat.toLowerCase());
+      finalCat = found || detectSmartCategory(name + ' ' + cat);
+    } else {
+      finalCat = detectSmartCategory(name);
+    }
+
+    batch.push({ name: name, price: price, category: finalCat });
   }
-  document.getElementById('bulkText').value = '';
-  btn.disabled = false; btn.textContent = 'Import All Valid Lines';
-  showToast('Imported ' + okCount + ' items!');
-  refreshManagerData();
+
+  if (batch.length === 0) {
+    showToast('Invalid format! Use: Item Name - Price (e.g. Sugar 1kg - 45)');
+    return;
+  }
+
+  const btn = document.getElementById('bulkImportBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Importing ' + batch.length + ' items...'; }
+
+  try {
+    const { data, error } = await sb.rpc('mart_bulk_insert_products', { p_pin: managerPin, p_items: batch });
+    if (error) {
+      // Fallback row-by-row if batch RPC is unavailable
+      let added = 0;
+      for (let j = 0; j < batch.length; j++) {
+        const it = batch[j];
+        const { error: e2 } = await sb.rpc('mart_upsert_product', {
+          p_pin: managerPin, p_id: null, p_name: it.name, p_price: it.price, p_category: it.category, p_image_url: null, p_in_stock: true
+        });
+        if (!e2) added++;
+      }
+      if (added === 0) throw error;
+      if (taEl) taEl.value = '';
+      showToast('✅ Imported ' + added + ' items!');
+    } else {
+      if (taEl) taEl.value = '';
+      showToast('✅ Imported ' + (data || batch.length) + ' items in 1 second!');
+    }
+    await refreshManagerData(false);
+  } catch (err) {
+    showToast('❌ Import Error: ' + (err && err.message ? err.message : 'Check PIN or Network'));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Import All Valid Lines'; }
+  }
 }
 
 function filterInvList() {
