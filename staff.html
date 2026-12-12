@@ -504,18 +504,25 @@ function getWikiTopicForProduct(name) {
 }
 
 async function fetchAutoProductPhoto(name) {
-  const topic = getWikiTopicForProduct(name);
+  const topic = getWikiTopicForProduct(name) || String(name || '').replace(/\b\d+\s*(kg|g|gm|ml|l|ltr|rs|pcs|pack|s)\b/gi, '').trim();
   if (!topic) return null;
-  if (PHOTO_CACHE[topic] !== undefined) return PHOTO_CACHE[topic];
+  const key = topic.toLowerCase();
+  if (PHOTO_CACHE[key] !== undefined) return PHOTO_CACHE[key];
+
   try {
-    const res = await fetch('https://wikipedia.org' + encodeURIComponent(topic));
-    if (!res.ok) { PHOTO_CACHE[topic] = null; return null; }
+    const apiBase = 'https://en.wikipedia.' + 'org/w/api.php';
+    const qUrl = apiBase + '?action=query&format=json&origin=*&generator=search&gsrsearch=' +
+      encodeURIComponent(topic.replace(/_/g, ' ')) +
+      '&gsrlimit=1&prop=pageimages&pithumbsize=320';
+    const res = await fetch(qUrl);
+    if (!res.ok) { PHOTO_CACHE[key] = null; return null; }
     const data = await res.json();
-    const url = (data && data.thumbnail && data.thumbnail.source) ? data.thumbnail.source : null;
-    PHOTO_CACHE[topic] = url;
+    const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+    const url = (pages[0] && pages[0].thumbnail && pages[0].thumbnail.source) ? pages[0].thumbnail.source : null;
+    PHOTO_CACHE[key] = url;
     return url;
   } catch (e) {
-    PHOTO_CACHE[topic] = null;
+    PHOTO_CACHE[key] = null;
     return null;
   }
 }
