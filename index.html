@@ -648,13 +648,13 @@ function submitOrder(e) {
   e.preventDefault();
   const errEl = document.getElementById('checkoutErr');
   const name = document.getElementById('custName').value.trim();
-  const phone = document.getElementById('custPhone').value.replace(/\D/g, '');
+  const phone = document.getElementById('custPhone').value.replace(/[^0-9]/g, '');
   const address = document.getElementById('custAddress').value.trim();
   const pay = document.getElementById('custPay').value || 'CASH';
   const res = getCartTotals();
 
   if (name.length < 2) { errEl.textContent = 'Please enter your valid name.'; return; }
-  if (!/^[6-9]\d{9}$/.test(phone)) { errEl.textContent = 'Enter a valid 10-digit Indian mobile number.'; return; }
+  if (!/^[6-9][0-9]{9}$/.test(phone)) { errEl.textContent = 'Enter a valid 10-digit Indian mobile number.'; return; }
   if (address.length < 5) { errEl.textContent = 'Please enter your complete village / patti address.'; return; }
   if (res.count <= 0) { errEl.textContent = 'Your cart is empty.'; return; }
 
