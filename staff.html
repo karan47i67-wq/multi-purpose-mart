@@ -415,7 +415,8 @@ setInterval(() => {
 
 
 function isCustomOrderItem(it) {
-  return String(it && it.name ? it.name : '').includes('📝') || (Number(it && it.price) === 0 && String(it && it.id || '').startsWith('custom_'));
+  const nm = String(it && it.name ? it.name : '');
+  return nm.includes('📝') || nm.includes('Rate on Call') || (Math.round(Number(it && it.price) || 0) === 0);
 }
 function fmtItemLinePrice(it) {
   if (isCustomOrderItem(it) && (Number(it.price) || 0) <= 0) return 'Rate on Call';
