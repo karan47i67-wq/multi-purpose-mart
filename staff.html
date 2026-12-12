@@ -944,7 +944,7 @@ function openCheckout() {
     left.style.minWidth = '0';
     const nm = el('div', '', it.name);
     nm.style.cssText = 'font-weight:700;font-size:13px';
-    const sub = el('div', '', '₹' + it.price + ' × ' + it.qty + ' = ₹' + (it.price * it.qty));
+    const sub = el('div', '', isCustomOrderItem(it) && (Number(it.price) || 0) <= 0 ? 'Rate on Call (Qty: ' + it.qty + ')' : '₹' + it.price + ' × ' + it.qty + ' = ₹' + (it.price * it.qty));
     sub.style.cssText = 'font-size:11px;color:var(--muted)';
     left.append(nm, sub);
 
@@ -980,7 +980,7 @@ function buildWhatsAppUrl(ord) {
     '----------------------',
     lines,
     '----------------------',
-    '*Grand Total: ₹' + ord.total + '*'
+    '*Grand Total: ' + fmtOrderGrandTotal(ord.items, ord.total) + '*'
   ].join('\n');
   return 'https://' + 'wa.me/' + WA_NUM + '?text=' + encodeURIComponent(text);
 }
@@ -1291,7 +1291,7 @@ async function pollCustomerActiveOrder() {
     const st = String(data.status || 'NEW').toUpperCase();
     if (st === 'CANCELLED') {
       document.getElementById('ownerCancelledMsg').textContent =
-        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (₹' + (data.total || activeOrder.total) + ') was cancelled by MULTIPURPOSE STORE.';
+        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (' + fmtOrderGrandTotal(data.items || activeOrder.items, data.total || activeOrder.total) + ') was cancelled by MULTIPURPOSE STORE.';
       document.getElementById('ownerCancelledModal').classList.remove('hidden');
       clearSavedOrder();
       return;
@@ -1955,7 +1955,7 @@ function renderMgrHistory() {
   mgrOrders.forEach((o) => {
     const r = el('div', 'row-item');
     const info = el('div'); info.style.cssText = 'min-width:0;flex:1';
-    const t1 = el('div', '', '#' + o.order_no + ' · ' + o.customer_name + ' (₹' + o.total + ')');
+    const t1 = el('div', '', '#' + o.order_no + ' · ' + o.customer_name + ' (' + fmtOrderGrandTotal(o.items, o.total) + ')');
     t1.style.cssText = 'font-weight:700;font-size:13px';
     const t2 = el('div', '', formatIST(o.created_at) + ' · ' + o.phone + ' · ' + o.status);
     t2.style.cssText = 'font-size:11px;color:var(--muted)';
@@ -2121,7 +2121,7 @@ async function pollCustomerActiveOrder() {
     const st = String(data.status || 'NEW').toUpperCase();
     if (st === 'CANCELLED') {
       document.getElementById('ownerCancelledMsg').textContent =
-        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (₹' + (data.total || activeOrder.total) + ') was cancelled by MULTIPURPOSE STORE.';
+        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (' + fmtOrderGrandTotal(data.items || activeOrder.items, data.total || activeOrder.total) + ') was cancelled by MULTIPURPOSE STORE.';
       document.getElementById('ownerCancelledModal').classList.remove('hidden');
       clearSavedOrder();
       return;
