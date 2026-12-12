@@ -139,6 +139,14 @@
       background: var(--gold); color: #14110A; padding: 8px 16px; border-radius: 999px;
       font-weight: 800; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
     }
+    @keyframes mpsPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.55; transform:scale(0.98); } }
+    .trk-wrap { margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
+    .trk-steps { display:flex; justify-content:space-between; font-size:11px; font-weight:800; margin-bottom:6px; gap:4px; }
+    .trk-step { flex:1; text-align:center; padding:4px 6px; border-radius:8px; background:var(--surface-2); color:var(--muted); border:1px solid var(--border); transition:all 0.3s ease; }
+    .trk-step.done { background:#102418; color:var(--green); border-color:var(--green); }
+    .trk-step.active { background:#262014; color:var(--gold); border-color:var(--gold); animation:mpsPulse 1.5s infinite; }
+    .trk-bar { height:6px; border-radius:999px; background:var(--surface-2); overflow:hidden; }
+    .trk-fill { height:100%; background:linear-gradient(90deg, var(--gold), var(--green)); transition:width 0.5s ease; }
   </style>
 </head>
 <body>
@@ -169,7 +177,7 @@
     </section>
 
     <main class="wrap">
-      <div id="activeOrderBanner" class="panel hidden" style="border-color:var(--gold)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><div id="activeOrderBadge" style="font-size:11px;color:var(--gold);font-weight:800">ACTIVE HOME DELIVERY ORDER</div><div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div></div><div style="display:flex;gap:6px"><button type="button" id="custCancelTriggerBtn" class="btn btn-danger btn-sm" onclick="askCancelCustomerOrder()">✕ Cancel Order</button><button type="button" id="custDismissBtn" class="btn btn-ghost btn-sm hidden" onclick="clearSavedOrder()">Hide</button></div></div></div>
+      <div id="activeOrderBanner" class="panel hidden" style="border-color:var(--gold)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><div id="activeOrderBadge" style="font-size:11px;color:var(--gold);font-weight:800">ACTIVE HOME DELIVERY ORDER</div><div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div></div><div style="display:flex;gap:6px"><button type="button" id="custCancelTriggerBtn" class="btn btn-danger btn-sm" onclick="askCancelCustomerOrder()">✕ Cancel Order</button><button type="button" id="custDismissBtn" class="btn btn-ghost btn-sm hidden" onclick="clearSavedOrder()">Hide</button></div></div><div id="orderTrackerBox" class="trk-wrap"><div class="trk-steps"><div id="trkS1" class="trk-step done">1. Order Sent ✓</div><div id="trkS2" class="trk-step active">2. Verifying...</div><div id="trkS3" class="trk-step">3. Delivery</div></div><div class="trk-bar"><div id="trkFill" class="trk-fill" style="width:35%"></div></div></div></div>
 
       <div class="filter-row">
         <input id="searchInput" class="search-input" type="text" placeholder="Search 1,000+ store items..." oninput="resetAndRender()" />
@@ -953,17 +961,35 @@ async function pollCustomerActiveOrder() {
     const cBtn = document.getElementById('custCancelTriggerBtn');
     const dBtn = document.getElementById('custDismissBtn');
     if (badge) {
+      const s1 = document.getElementById('trkS1');
+      const s2 = document.getElementById('trkS2');
+      const s3 = document.getElementById('trkS3');
+      const fill = document.getElementById('trkFill');
       if (st === 'VERIFIED') {
-        badge.textContent = '✅ VERIFIED BY STORE · PREPARING DELIVERY';
+        badge.textContent = '✅ VERIFIED BY STORE · OUT FOR DELIVERY';
         badge.style.color = 'var(--green)';
+        if (s1) s1.className = 'trk-step done';
+        if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
+        if (s3) { s3.className = 'trk-step active'; s3.textContent = '3. Delivering 🛵'; }
+        if (fill) fill.style.width = '72%';
       } else if (st === 'DELIVERED') {
+        badge.textContent = '🎉 ORDER DELIVERED!';
+        badge.style.color = 'var(--green)';
+        if (s1) s1.className = 'trk-step done';
+        if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
+        if (s3) { s3.className = 'trk-step done'; s3.textContent = '3. Delivered 🎉'; }
+        if (fill) fill.style.width = '100%';
         playSound('win');
-        showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you for shopping!');
-        clearSavedOrder();
+        showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you!');
+        setTimeout(() => clearSavedOrder(), 3500);
         return;
       } else {
         badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
         badge.style.color = 'var(--gold)';
+        if (s1) s1.className = 'trk-step done';
+        if (s2) { s2.className = 'trk-step active'; s2.textContent = '2. Verifying...'; }
+        if (s3) { s3.className = 'trk-step'; s3.textContent = '3. Delivery'; }
+        if (fill) fill.style.width = '35%';
       }
     }
   } catch (e) {}
@@ -1552,17 +1578,35 @@ async function pollCustomerActiveOrder() {
     const cBtn = document.getElementById('custCancelTriggerBtn');
     const dBtn = document.getElementById('custDismissBtn');
     if (badge) {
+      const s1 = document.getElementById('trkS1');
+      const s2 = document.getElementById('trkS2');
+      const s3 = document.getElementById('trkS3');
+      const fill = document.getElementById('trkFill');
       if (st === 'VERIFIED') {
-        badge.textContent = '✅ VERIFIED BY STORE · PREPARING DELIVERY';
+        badge.textContent = '✅ VERIFIED BY STORE · OUT FOR DELIVERY';
         badge.style.color = 'var(--green)';
+        if (s1) s1.className = 'trk-step done';
+        if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
+        if (s3) { s3.className = 'trk-step active'; s3.textContent = '3. Delivering 🛵'; }
+        if (fill) fill.style.width = '72%';
       } else if (st === 'DELIVERED') {
+        badge.textContent = '🎉 ORDER DELIVERED!';
+        badge.style.color = 'var(--green)';
+        if (s1) s1.className = 'trk-step done';
+        if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
+        if (s3) { s3.className = 'trk-step done'; s3.textContent = '3. Delivered 🎉'; }
+        if (fill) fill.style.width = '100%';
         playSound('win');
-        showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you for shopping!');
-        clearSavedOrder();
+        showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you!');
+        setTimeout(() => clearSavedOrder(), 3500);
         return;
       } else {
         badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
         badge.style.color = 'var(--gold)';
+        if (s1) s1.className = 'trk-step done';
+        if (s2) { s2.className = 'trk-step active'; s2.textContent = '2. Verifying...'; }
+        if (s3) { s3.className = 'trk-step'; s3.textContent = '3. Delivery'; }
+        if (fill) fill.style.width = '35%';
       }
     }
   } catch (e) {}
