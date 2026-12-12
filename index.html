@@ -853,7 +853,10 @@ async function refreshManagerData() {
   document.getElementById('mgrTotalItems').textContent = String(allProducts.length);
 
   const activeTabEl = document.querySelector('#managerView .tab.active');
-  renderActiveManagerTab(activeTabEl ? activeTabEl.dataset.tab : 'orders');
+  const curTab = activeTabEl ? activeTabEl.dataset.tab : 'orders';
+  if (!silent || curTab === 'orders') {
+    renderActiveManagerTab(curTab);
+  }
 }
 
 function renderActiveManagerTab(tab) {
