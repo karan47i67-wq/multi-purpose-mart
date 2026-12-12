@@ -184,6 +184,7 @@
         <button type="button" id="inStockBtn" class="stock-chip" onclick="toggleInStockOnly()">In Stock</button>
       </div>
 
+      <div style="margin-bottom:10px"><button type="button" class="btn btn-ghost btn-sm w-full" style="border-color:var(--gold);color:var(--gold)" onclick="openCustomItemModal()">📝 Custom Item / Adha Kilo-250g Parchi Likho</button></div>
       <div id="catBar" class="cats"></div>
       <div id="catalogInfo" style="font-size:12px;color:var(--muted);margin-bottom:10px;font-weight:600">Loading store items...</div>
       <div id="productGrid" class="grid"></div>
@@ -670,6 +671,68 @@ function resetAndRender() {
 function loadMore() {
   visibleCount += 40;
   renderGrid();
+}
+
+function isLooseKgItem(p) {
+  return /\b1\s*kg\b/i.test(String(p && p.name ? p.name : ''));
+}
+
+function openWeightPicker(p) {
+  const basePrice = Math.round(Number(p.price) || 0);
+  const cleanName = String(p.name).replace(/\b1\s*kg\b/i, '').trim();
+  document.getElementById('weightItemTitle').textContent = cleanName;
+  document.getElementById('weightBaseInfo').textContent = '1kg Rate: ₹' + basePrice + ' · Choose your quantity:';
+  const box = document.getElementById('weightOptions');
+  box.innerHTML = '';
+
+  const weights = [
+    { label: '250g (Paaiya)', mult: 0.25 },
+    { label: '500g (Adha Kilo)', mult: 0.5 },
+    { label: '750g', mult: 0.75 },
+    { label: '1kg', mult: 1 },
+    { label: '2kg', mult: 2 }
+  ];
+
+  weights.forEach((w) => {
+    const wPrice = Math.max(1, Math.round(basePrice * w.mult));
+    const btn = el('button', 'btn btn-ghost');
+    btn.type = 'button';
+    btn.style.cssText = 'flex-direction:column;padding:10px;border-color:var(--gold)';
+    const l1 = el('strong', '', w.label); l1.style.color = 'var(--text)';
+    const l2 = el('span', '', '₹' + wPrice); l2.style.cssText = 'color:var(--gold);font-weight:800;font-size:13px';
+    btn.append(l1, l2);
+    btn.onclick = () => {
+      const key = String(p.id) + '_' + w.label;
+      if (!cart[key]) cart[key] = { id: key, name: cleanName + ' (' + w.label + ')', price: wPrice, qty: 0 };
+      cart[key].qty += 1;
+      playSound('tap');
+      closeWeightModal();
+      updateCartBar();
+      showToast('Added ' + cleanName + ' (' + w.label + ') · ₹' + wPrice);
+    };
+    box.appendChild(btn);
+  });
+
+  document.getElementById('weightModal').classList.remove('hidden');
+}
+
+function closeWeightModal() { document.getElementById('weightModal').classList.add('hidden'); }
+function openCustomItemModal() { document.getElementById('customItemModal').classList.remove('hidden'); }
+function closeCustomItemModal() { document.getElementById('customItemModal').classList.add('hidden'); }
+
+function addCustomItemToCart(e) {
+  e.preventDefault();
+  const nm = document.getElementById('customItemName').value.trim();
+  const pr = Math.max(0, Math.round(Number(document.getElementById('customItemPrice').value) || 0));
+  if (nm.length < 2) return;
+  const key = 'custom_' + Date.now();
+  cart[key] = { id: key, name: '📝 ' + nm, price: pr, qty: 1 };
+  document.getElementById('customItemName').value = '';
+  document.getElementById('customItemPrice').value = '0';
+  playSound('tap');
+  closeCustomItemModal();
+  updateCartBar();
+  showToast('Added custom item: ' + nm);
 }
 
 function renderGrid() {
