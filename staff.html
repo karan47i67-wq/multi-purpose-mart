@@ -909,7 +909,7 @@ function updateCartBar() {
     bar.classList.add('hidden');
   } else {
     document.getElementById('cartBarLeft').textContent = res.count + ' Item' + (res.count > 1 ? 's' : '') + ' Selected';
-    document.getElementById('cartBarTotal').textContent = fmtOrderGrandTotal(res.items, res.total);
+    document.getElementById('cartBarTotal').textContent = fmtOrderGrandTotal(res.list, res.total);
     bar.classList.remove('hidden');
   }
 }
@@ -960,7 +960,7 @@ function openCheckout() {
     row.append(left, qbox);
     box.appendChild(row);
   });
-  document.getElementById('checkoutTotal').textContent = fmtOrderGrandTotal(res.items, res.total);
+  document.getElementById('checkoutTotal').textContent = fmtOrderGrandTotal(res.list, res.total);
   document.getElementById('checkoutErr').textContent = '';
   document.getElementById('checkoutModal').classList.remove('hidden');
 }
@@ -1025,7 +1025,7 @@ function submitOrder(e) {
   const hr2 = el('hr'); hr2.style.borderColor = 'var(--border)'; rb.appendChild(hr2);
   const tot = el('div');
   tot.style.cssText = 'display:flex;justify-content:space-between;font-size:15px;font-weight:900;color:var(--gold)';
-  tot.append(el('span', '', 'Total (' + res.count + ' items)'), el('span', '', fmtOrderGrandTotal(res.items, res.total)));
+  tot.append(el('span', '', 'Total (' + res.count + ' items)'), el('span', '', fmtOrderGrandTotal(res.list, res.total)));
   rb.appendChild(tot);
   if (pay === 'UPI') {
     appendUpiPaymentBox(rb, res.total, 'Multipurpose Store Order');
