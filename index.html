@@ -907,7 +907,7 @@ function updateCartBar() {
     bar.classList.add('hidden');
   } else {
     document.getElementById('cartBarLeft').textContent = res.count + ' Item' + (res.count > 1 ? 's' : '') + ' Selected';
-    document.getElementById('cartBarTotal').textContent = '₹' + res.total;
+    document.getElementById('cartBarTotal').textContent = fmtOrderGrandTotal(res.items, res.total);
     bar.classList.remove('hidden');
   }
 }
@@ -958,7 +958,7 @@ function openCheckout() {
     row.append(left, qbox);
     box.appendChild(row);
   });
-  document.getElementById('checkoutTotal').textContent = '₹' + res.total;
+  document.getElementById('checkoutTotal').textContent = fmtOrderGrandTotal(res.items, res.total);
   document.getElementById('checkoutErr').textContent = '';
   document.getElementById('checkoutModal').classList.remove('hidden');
 }
