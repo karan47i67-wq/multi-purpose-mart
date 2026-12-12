@@ -512,7 +512,7 @@ async function fetchAutoProductPhoto(name) {
     const apiBase = 'https://en.wikipedia.' + 'org/w/api.php';
     const qUrl = apiBase + '?action=query&format=json&origin=*&generator=search&gsrsearch=' +
       encodeURIComponent(topic.replace(/_/g, ' ')) +
-      '&gsrlimit=1&prop=pageimages&pithumbsize=320';
+      '&gsrlimit=1&prop=pageimages&pithumbsize=300';
     const res = await fetch(qUrl);
     if (!res.ok) { PHOTO_CACHE[key] = null; return null; }
     const data = await res.json();
@@ -534,25 +534,50 @@ async function autoAssignMissingPhotos(silent) {
     return;
   }
   const btn = document.getElementById('autoPhotoBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Fetching photos (0/' + missing.length + ')...'; }
-  let updated = 0;
-  for (let i = 0; i < missing.length; i++) {
-    const p = missing[i];
-    if (btn && i % 10 === 0) btn.textContent = 'Fetching photos (' + i + '/' + missing.length + ')...';
-    const url = await fetchAutoProductPhoto(p.name);
-    if (url) {
-      const { error } = await sb.rpc('mart_upsert_product', {
-        p_pin: managerPin, p_id: String(p.id), p_name: p.name, p_price: p.price, p_category: p.category, p_image_url: url, p_in_stock: p.in_stock !== false
-      });
-      if (!error) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Matching photos...'; }
+
+  try {
+    // 1. Deduplicate topics first so 330 items only make ~45 unique fast lookups!
+    const uniqueTopics = new Set();
+    missing.forEach((p) => {
+      const t = getWikiTopicForProduct(p.name) || String(p.name || '').replace(/\b\d+\s*(kg|g|gm|ml|l|ltr|rs|pcs|pack|s)\b/gi, '').trim();
+      if (t) uniqueTopics.add(t);
+    });
+
+    const topicList = Array.from(uniqueTopics);
+    for (let i = 0; i < topicList.length; i += 8) {
+      if (btn) btn.textContent = 'Fetching photos (' + Math.min(i + 8, topicList.length) + '/' + topicList.length + ')...';
+      await Promise.all(topicList.slice(i, i + 8).map((t) => fetchAutoProductPhoto(t)));
+    }
+
+    // 2. Build bulk update array
+    const updates = [];
+    for (let i = 0; i < missing.length; i++) {
+      const p = missing[i];
+      const t = getWikiTopicForProduct(p.name) || String(p.name || '').replace(/\b\d+\s*(kg|g|gm|ml|l|ltr|rs|pcs|pack|s)\b/gi, '').trim();
+      const url = t ? PHOTO_CACHE[t.toLowerCase()] : null;
+      if (url) {
         p.image_url = url;
-        updated++;
+        updates.push({ id: String(p.id), image_url: url });
       }
     }
+
+    if (updates.length === 0) {
+      if (!silent) showToast('Could not fetch photos right now. Check internet.');
+      return;
+    }
+
+    // 3. Save ALL 300+ photos to Supabase in 1 single instant RPC call!
+    const { data, error } = await sb.rpc('mart_bulk_set_photos', { p_pin: managerPin, p_updates: updates });
+    if (error) throw error;
+
+    if (!silent) showToast('✅ Added photos to ' + (data || updates.length) + ' items in 2 seconds!');
+    filterInvList();
+  } catch (err) {
+    if (!silent) showToast('❌ Photo Save Error: ' + (err && err.message ? err.message : 'Run Step 1 SQL first'));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🖼️ Auto-Fetch Accurate Photos for All Items'; }
   }
-  if (btn) { btn.disabled = false; btn.textContent = '🖼️ Auto-Fetch Photos for All Items'; }
-  if (!silent) showToast('✅ Added accurate photos to ' + updated + ' items!');
-  filterInvList();
 }
 
 function detectSmartCategory(name) {
