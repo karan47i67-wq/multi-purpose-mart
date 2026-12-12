@@ -941,10 +941,10 @@ async function pollCustomerActiveOrder() {
         badge.textContent = '✅ VERIFIED BY STORE · PREPARING DELIVERY';
         badge.style.color = 'var(--green)';
       } else if (st === 'DELIVERED') {
-        badge.textContent = '🎉 ORDER DELIVERED!';
-        badge.style.color = 'var(--green)';
-        if (cBtn) cBtn.classList.add('hidden');
-        if (dBtn) dBtn.classList.remove('hidden');
+        playSound('win');
+        showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you for shopping!');
+        clearSavedOrder();
+        return;
       } else {
         badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
         badge.style.color = 'var(--gold)';
@@ -1530,10 +1530,10 @@ async function pollCustomerActiveOrder() {
         badge.textContent = '✅ VERIFIED BY STORE · PREPARING DELIVERY';
         badge.style.color = 'var(--green)';
       } else if (st === 'DELIVERED') {
-        badge.textContent = '🎉 ORDER DELIVERED!';
-        badge.style.color = 'var(--green)';
-        if (cBtn) cBtn.classList.add('hidden');
-        if (dBtn) dBtn.classList.remove('hidden');
+        playSound('win');
+        showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you for shopping!');
+        clearSavedOrder();
+        return;
       } else {
         badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
         badge.style.color = 'var(--gold)';
