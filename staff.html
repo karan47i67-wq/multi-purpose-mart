@@ -1387,9 +1387,9 @@ function renderMgrInventory() {
   const p2 = el('div', 'panel');
   const h2 = el('h3', '', '📋 Bulk Copy-Paste Import');
   h2.style.cssText = 'margin:0 0 6px;color:var(--gold)';
-  const sub = el('p', '', 'Format per line: Item Name - Price - Category (e.g. Aashirvaad Atta 5kg - 240 - Grocery)');
+  const sub = el('p', '', 'Smart Auto-Category: Just paste Item Name - Price (e.g. Aashirvaad Atta 5kg - 240). Category is detected automatically!');
   sub.style.cssText = 'font-size:12px;color:var(--muted);margin:0 0 8px';
-  const ta = el('textarea', 'input'); ta.id = 'bulkText'; ta.rows = 4; ta.placeholder = 'Sugar 1kg - 45 - Grocery\nClassmate Notebook - 60 - Stationery';
+  const ta = el('textarea', 'input'); ta.id = 'bulkText'; ta.rows = 4; ta.placeholder = 'Sugar 1kg - 45\nClassmate Notebook - 60\nHarpic Cleaner 1L - 195\nLakme Face Wash - 180';
   const bBulk = el('button', 'btn btn-gold w-full', 'Import All Valid Lines');
   bBulk.type = 'button'; bBulk.id = 'bulkImportBtn'; bBulk.style.marginTop = '8px'; bBulk.onclick = runBulkImport;
   p2.append(h2, sub, ta, bBulk);
@@ -1443,7 +1443,7 @@ async function runBulkImport() {
     if (parts.length < 2) continue;
     const name = parts[0];
     const price = Math.round(Number(parts[1]));
-    const category = parts[2] || 'General';
+    const category = (parts[2] && parts[2].trim()) ? parts[2].trim() : detectSmartCategory(name);
     if (!name || !Number.isFinite(price) || price < 0) continue;
     try {
       await sb.rpc('mart_upsert_product', {
