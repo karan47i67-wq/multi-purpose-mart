@@ -319,6 +319,13 @@ setInterval(() => {
 }, 2500);
 
 
+function parseItems(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try { const p = JSON.parse(raw); return Array.isArray(p) ? p : []; } catch (e) { return []; }
+  }
+  return [];
+}
 function el(tag, cls, text) {
   const d = document.createElement(tag);
   if (cls) d.className = cls;
@@ -410,8 +417,8 @@ async function initStore() {
 
   if (sb) {
     try {
-      const { data: st } = await sb.from('mart_settings').select('mart_open').eq('id', 1).maybeSingle();
-      if (st && st.mart_open === false) {
+      const { data: isOpen } = await sb.rpc('get_mart_status');
+      if (isOpen === false) {
         storeOpen = false;
         document.getElementById('closedBanner').classList.remove('hidden');
       }
@@ -584,13 +591,20 @@ function updateCartBar() {
 }
 
 
+let profilePrefilled = false;
 function loadSavedProfile() {
+  if (profilePrefilled) return;
   try {
     const prof = JSON.parse(localStorage.getItem('mps_cust_profile') || '{}');
-    if (prof.name && document.getElementById('custName')) document.getElementById('custName').value = prof.name;
-    if (prof.phone && document.getElementById('custPhone')) document.getElementById('custPhone').value = prof.phone;
-    if (prof.address && document.getElementById('custAddress')) document.getElementById('custAddress').value = prof.address;
-    if (prof.pay && document.getElementById('custPay')) document.getElementById('custPay').value = prof.pay;
+    const nEl = document.getElementById('custName');
+    const pEl = document.getElementById('custPhone');
+    const aEl = document.getElementById('custAddress');
+    const payEl = document.getElementById('custPay');
+    if (prof.name && nEl && !nEl.value) nEl.value = prof.name;
+    if (prof.phone && pEl && !pEl.value) pEl.value = prof.phone;
+    if (prof.address && aEl && !aEl.value) aEl.value = prof.address;
+    if (prof.pay && payEl) payEl.value = prof.pay;
+    profilePrefilled = true;
   } catch (e) {}
 }
 
@@ -754,7 +768,7 @@ async function finalConfirmOrder() {
       el('div', '', 'Payment: ' + (savedOrder.payment_method === 'UPI' ? '📲 UPI (Owner will call & verify)' : '💵 Cash on Delivery'))
     );
     const hr1 = el('hr'); hr1.style.borderColor = 'var(--border)'; billBox.appendChild(hr1);
-    (savedOrder.items || []).forEach((i) => {
+    parseItems(savedOrder.items).forEach((i) => {
       const r = el('div');
       r.style.cssText = 'display:flex;justify-content:space-between';
       r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', '₹' + (i.qty * i.price)));
@@ -1002,8 +1016,10 @@ function updateMgrSummaryCards() {
 async function refreshManagerData(silent) {
   if (!sb || !managerPin) return;
   try {
-    const { data: prods } = await sb.from('products').select('*').order('name', { ascending: true }).range(0, 4999);
-    if (Array.isArray(prods)) allProducts = prods;
+    if (!silent) {
+      const { data: prods } = await sb.from('products').select('*').order('name', { ascending: true }).range(0, 4999);
+      if (Array.isArray(prods)) allProducts = prods;
+    }
     const { data: ords } = await sb.rpc('mart_get_orders', { p_pin: managerPin });
     if (Array.isArray(ords)) {
       if (!ordersPrimed) {
@@ -1063,7 +1079,7 @@ function renderMgrOrders() {
     payTag.style.cssText = 'font-size:11px;font-weight:800;margin-bottom:6px;color:' + (st === 'VERIFIED' ? 'var(--green)' : 'var(--gold)');
 
     const listBox = el('div'); listBox.style.cssText = 'background:var(--bg);padding:8px;border-radius:8px;font-size:12px;margin-bottom:8px';
-    (Array.isArray(o.items) ? o.items : []).forEach((i) => {
+    parseItems(o.items).forEach((i) => {
       const r = el('div'); r.style.cssText = 'display:flex;justify-content:space-between';
       r.append(el('span', '', i.qty + ' × ' + i.name), el('span', '', '₹' + (i.qty * i.price)));
       listBox.appendChild(r);
@@ -1099,14 +1115,15 @@ function printSlip(o) {
   const w = window.open('', '_blank', 'width=320,height=520');
   if (!w) return;
   const lt = String.fromCharCode(60), gt = String.fromCharCode(62);
-  const rows = (Array.isArray(o.items) ? o.items : []).map((i) => lt + 'tr' + gt + lt + 'td' + gt + i.qty + 'x ' + i.name + lt + '/td' + gt + lt + 'td style="text-align:right"' + gt + '₹' + (i.qty * i.price) + lt + '/td' + gt + lt + '/tr' + gt).join('');
+  const rows = parseItems(o.items).map((i) => lt + 'tr' + gt + lt + 'td' + gt + i.qty + 'x ' + i.name + lt + '/td' + gt + lt + 'td style="text-align:right"' + gt + '₹' + (i.qty * i.price) + lt + '/td' + gt + lt + '/tr' + gt).join('');
   w.document.write(lt + 'html' + gt + lt + 'body style="font-family:monospace;padding:12px;width:260px"' + gt + lt + 'h3 style="text-align:center;margin:0"' + gt + 'MULTI-PURPOSE STORE' + lt + '/h3' + gt + lt + 'p style="text-align:center;margin:4px 0"' + gt + 'Patti Rawal Ki, Rurka Kalan' + lt + '/p' + gt + lt + 'hr/' + gt + lt + 'h2 style="text-align:center;margin:6px 0"' + gt + 'ORDER #' + o.order_no + lt + '/h2' + gt + lt + 'p' + gt + 'Customer: ' + o.customer_name + lt + 'br/' + gt + 'Phone: ' + o.phone + lt + 'br/' + gt + 'Address: ' + o.address + lt + '/p' + gt + lt + 'hr/' + gt + lt + 'table style="width:100%;font-size:12px"' + gt + rows + lt + '/table' + gt + lt + 'hr/' + gt + lt + 'h3 style="text-align:right"' + gt + 'TOTAL: ₹' + o.total + lt + '/h3' + gt + lt + 'script' + gt + 'window.print();setTimeout(()=>window.close(),500);' + lt + '/script' + gt + lt + '/body' + gt + lt + '/html' + gt);
   w.document.close();
 }
 
 async function updateMgrOrder(id, status) {
   try {
-    await sb.rpc('mart_update_order', { p_pin: managerPin, p_id: String(id), p_status: status });
+    const { error: ordErr } = await sb.rpc('mart_update_order', { p_pin: managerPin, p_id: String(id), p_status: status });
+    if (ordErr) throw ordErr;
     showToast('Order updated: ' + status);
     await refreshManagerData(false);
   } catch (e) {
@@ -1309,9 +1326,10 @@ async function addSingleProduct() {
   btn.disabled = true; btn.textContent = 'Saving...';
   try {
     const imgBase64 = await compressImageToBase64(file);
-    await sb.rpc('mart_upsert_product', {
+    const { error: addErr } = await sb.rpc('mart_upsert_product', {
       p_pin: managerPin, p_id: null, p_name: name, p_price: price, p_category: category, p_image_url: imgBase64, p_in_stock: true
     });
+    if (addErr) throw addErr;
     document.getElementById('newProdName').value = '';
     document.getElementById('newProdPrice').value = '';
     document.getElementById('newProdImg').value = '';
@@ -1369,24 +1387,28 @@ function filterInvList() {
     pInp.onchange = async () => {
       const pr = Math.round(Number(pInp.value));
       if (!Number.isFinite(pr) || pr < 0) return;
-      await sb.rpc('mart_upsert_product', { p_pin: managerPin, p_id: p.id, p_name: p.name, p_price: pr, p_category: p.category, p_image_url: null, p_in_stock: p.in_stock !== false });
-      p.price = pr; showToast('Price saved');
+      const { error } = await sb.rpc('mart_upsert_product', { p_pin: managerPin, p_id: String(p.id), p_name: p.name, p_price: pr, p_category: p.category, p_image_url: null, p_in_stock: p.in_stock !== false });
+      if (error) { showToast('Error: ' + error.message); pInp.value = p.price; return; }
+      p.price = pr; showToast('Price saved: ₹' + pr);
     };
 
     const bSt = el('button', 'btn btn-sm ' + (p.in_stock !== false ? 'btn-green' : 'btn-ghost'), p.in_stock !== false ? 'IN' : 'OUT');
     bSt.type = 'button';
     bSt.onclick = async () => {
       const next = p.in_stock === false;
-      await sb.rpc('mart_upsert_product', { p_pin: managerPin, p_id: p.id, p_name: p.name, p_price: p.price, p_category: p.category, p_image_url: null, p_in_stock: next });
-      p.in_stock = next; filterInvList(); showToast(next ? 'In Stock' : 'Out of Stock');
+      const { error } = await sb.rpc('mart_upsert_product', { p_pin: managerPin, p_id: String(p.id), p_name: p.name, p_price: p.price, p_category: p.category, p_image_url: null, p_in_stock: next });
+      if (error) { showToast('Error: ' + error.message); return; }
+      p.in_stock = next; filterInvList(); showToast(next ? 'Marked In Stock' : 'Marked Out of Stock');
     };
 
     const bDel = el('button', 'btn btn-danger btn-sm', '🗑️');
     bDel.type = 'button';
     bDel.onclick = async () => {
-      if (!confirm('Delete this item permanently?')) return;
-      await sb.rpc('mart_delete_product', { p_pin: managerPin, p_id: p.id });
-      showToast('Deleted'); refreshManagerData();
+      if (!confirm('Delete "' + p.name + '" permanently?')) return;
+      const { error } = await sb.rpc('mart_delete_product', { p_pin: managerPin, p_id: String(p.id) });
+      if (error) { showToast('Delete failed: ' + error.message); return; }
+      allProducts = allProducts.filter((x) => String(x.id) !== String(p.id));
+      filterInvList(); updateMgrSummaryCards(); showToast('Item deleted!');
     };
 
     row.append(info, pInp, bSt, bDel);
@@ -1445,7 +1467,7 @@ function renderMgrHistory() {
 function exportOrdersCsv() {
   const header = 'OrderNo,DateIST,Customer,Phone,Address,Status,TotalINR,Items\n';
   const lines = mgrOrders.map((o) => {
-    const items = ((Array.isArray(o.items) ? o.items : [])).map((i) => i.qty + 'x ' + i.name).join(' | ');
+    const items = (parseItems(o.items)).map((i) => i.qty + 'x ' + i.name).join(' | ');
     return [o.order_no, '"' + formatIST(o.created_at) + '"', '"' + o.customer_name + '"', o.phone, '"' + o.address + '"', o.status, o.total, '"' + items + '"'].join(',');
   });
   const blob = new Blob([header + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -1459,8 +1481,7 @@ function renderMgrSettings() {
   const box = document.getElementById('tab-settings');
   box.innerHTML = '';
   const liveUrl = window.location.origin;
-  const qrHost = 'https://qrserver.com';
-  const qrSrc = 'https://' + qrHost + '/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(liveUrl);
+  
 
   const p1 = el('div', 'panel');
   const h1 = el('h3', '', 'Store Status & Manager PIN');
@@ -1575,7 +1596,7 @@ async function pollCustomerActiveOrder() {
   } catch (e) {}
 }
 
-setInterval(pollCustomerActiveOrder, 3000);
+
 
 initStore();
 openManager();
