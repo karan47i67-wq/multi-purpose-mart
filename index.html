@@ -642,13 +642,15 @@ function buildWhatsAppUrl(ord) {
   return 'https://' + 'wa.me/' + WA_NUM + '?text=' + encodeURIComponent(text);
 }
 
-async function submitOrder(e) {
+let pendingDraft = null;
+
+function submitOrder(e) {
   e.preventDefault();
   const errEl = document.getElementById('checkoutErr');
-  const btn = document.getElementById('placeOrderBtn');
   const name = document.getElementById('custName').value.trim();
   const phone = document.getElementById('custPhone').value.replace(/\D/g, '');
   const address = document.getElementById('custAddress').value.trim();
+  const pay = document.getElementById('custPay').value || 'CASH';
   const res = getCartTotals();
 
   if (name.length < 2) { errEl.textContent = 'Please enter your valid name.'; return; }
@@ -656,28 +658,68 @@ async function submitOrder(e) {
   if (address.length < 5) { errEl.textContent = 'Please enter your complete village / patti address.'; return; }
   if (res.count <= 0) { errEl.textContent = 'Your cart is empty.'; return; }
 
-  btn.disabled = true;
-  btn.textContent = 'Placing Order...';
   errEl.textContent = '';
+  try {
+    localStorage.setItem('mps_cust_profile', JSON.stringify({ name, phone, address, pay }));
+  } catch (ex) {}
+
+  pendingDraft = { name, phone, address, pay, items: res.list, count: res.count, total: res.total };
+
+  const rb = document.getElementById('reviewBillBody');
+  rb.innerHTML = '';
+  rb.append(
+    el('div', '', 'Customer: ' + name + ' (' + phone + ')'),
+    el('div', '', 'Address: ' + address),
+    el('div', '', 'Payment: ' + (pay === 'UPI' ? '📲 UPI / GPay / PhonePe' : '💵 Cash on Delivery'))
+  );
+  const hr1 = el('hr'); hr1.style.borderColor = 'var(--border)'; rb.appendChild(hr1);
+  res.list.forEach((i) => {
+    const r = el('div');
+    r.style.cssText = 'display:flex;justify-content:space-between;margin:3px 0';
+    r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', '₹' + (i.qty * i.price)));
+    rb.appendChild(r);
+  });
+  const hr2 = el('hr'); hr2.style.borderColor = 'var(--border)'; rb.appendChild(hr2);
+  const tot = el('div');
+  tot.style.cssText = 'display:flex;justify-content:space-between;font-size:15px;font-weight:900;color:var(--gold)';
+  tot.append(el('span', '', 'Total (' + res.count + ' items)'), el('span', '', '₹' + res.total));
+  rb.appendChild(tot);
+
+  closeCheckout();
+  document.getElementById('reviewModal').classList.remove('hidden');
+}
+
+function editFromReview() {
+  document.getElementById('reviewModal').classList.add('hidden');
+  openCheckout();
+}
+
+async function finalConfirmOrder() {
+  if (!pendingDraft) return;
+  const btn = document.getElementById('finalConfirmBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sending Order...';
 
   try {
     let savedOrder = {
       order_no: Math.floor(100 + Math.random() * 900),
-      customer_name: name,
-      phone: phone,
-      address: address,
-      items: res.list,
-      total: res.total,
+      customer_name: pendingDraft.name,
+      phone: pendingDraft.phone,
+      address: pendingDraft.address,
+      payment_method: pendingDraft.pay,
+      items: pendingDraft.items,
+      total: pendingDraft.total,
       created_at: new Date().toISOString()
     };
 
     if (sb) {
       const { data, error } = await sb.rpc('create_mart_order', {
-        p_customer_name: name,
-        p_phone: phone,
-        p_address: address,
-        p_items: res.list,
-        p_total: res.total
+        p_customer_name: pendingDraft.name,
+        p_phone: pendingDraft.phone,
+        p_address: pendingDraft.address,
+        p_items: pendingDraft.items,
+        p_total: pendingDraft.total,
+        p_payment_method: pendingDraft.pay
       });
       if (error) throw error;
       if (data) savedOrder = data;
@@ -686,9 +728,10 @@ async function submitOrder(e) {
     activeOrder = savedOrder;
     try { localStorage.setItem('mps_active_order', JSON.stringify(savedOrder)); } catch (ex) {}
     cart = {};
+    pendingDraft = null;
     updateCartBar();
     renderGrid();
-    closeCheckout();
+    document.getElementById('reviewModal').classList.add('hidden');
     renderActiveBanner();
 
     playSound('win');
@@ -702,35 +745,30 @@ async function submitOrder(e) {
     billBox.append(
       el('div', '', 'Name: ' + savedOrder.customer_name),
       el('div', '', 'Phone: ' + savedOrder.phone),
-      el('div', '', 'Address: ' + savedOrder.address)
+      el('div', '', 'Address: ' + savedOrder.address),
+      el('div', '', 'Payment: ' + (savedOrder.payment_method === 'UPI' ? '📲 UPI (Owner will call & verify)' : '💵 Cash on Delivery'))
     );
-    const hr1 = el('hr');
-    hr1.style.borderColor = 'var(--border)';
-    billBox.appendChild(hr1);
-
+    const hr1 = el('hr'); hr1.style.borderColor = 'var(--border)'; billBox.appendChild(hr1);
     (savedOrder.items || []).forEach((i) => {
       const r = el('div');
       r.style.cssText = 'display:flex;justify-content:space-between';
       r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', '₹' + (i.qty * i.price)));
       billBox.appendChild(r);
     });
-
-    const hr2 = el('hr');
-    hr2.style.borderColor = 'var(--border)';
-    billBox.appendChild(hr2);
-
+    const hr2 = el('hr'); hr2.style.borderColor = 'var(--border)'; billBox.appendChild(hr2);
     const totRow = el('div');
     totRow.style.cssText = 'display:flex;justify-content:space-between;font-size:15px;color:var(--gold);font-weight:800';
     totRow.append(el('span', '', 'Total'), el('span', '', '₹' + savedOrder.total));
     billBox.appendChild(totRow);
 
     document.getElementById('confirmModal').classList.remove('hidden');
-    
   } catch (err) {
-    errEl.textContent = err && err.message ? err.message : 'Failed to place order.';
+    document.getElementById('reviewModal').classList.add('hidden');
+    openCheckout();
+    document.getElementById('checkoutErr').textContent = err && err.message ? err.message : 'Failed to place order.';
   } finally {
     btn.disabled = false;
-    btn.textContent = '✓ Place Home Delivery Order';
+    btn.textContent = '✓ Final Done & Order';
   }
 }
 
@@ -870,7 +908,7 @@ function renderActiveManagerTab(tab) {
 function renderMgrOrders() {
   const box = document.getElementById('tab-orders');
   box.innerHTML = '';
-  const live = mgrOrders.filter((o) => o.status === 'NEW' || o.status === 'DISPATCHED');
+  const live = mgrOrders.filter((o) => o.status === 'NEW' || o.status === 'VERIFIED' || o.status === 'DISPATCHED');
   if (live.length === 0) {
     const empty = el('div', 'panel', 'No pending home delivery orders.');
     empty.style.cssText = 'text-align:center;color:var(--muted)';
@@ -891,6 +929,8 @@ function renderMgrOrders() {
     cust.style.cssText = 'font-weight:800;margin-top:4px';
 
     const addr = el('div', '', '📍 ' + o.address);
+    const payTag = el('div', '', (o.payment_method === 'UPI' ? '📲 UPI PAYMENT' : '💵 CASH ON DELIVERY') + (o.status === 'VERIFIED' || o.payment_verified ? ' · ✅ VERIFIED BY OWNER' : ' · ⏳ CALL & VERIFY'));
+    payTag.style.cssText = 'font-size:11px;font-weight:800;margin-bottom:6px;color:' + (o.status === 'VERIFIED' || o.payment_verified ? 'var(--green)' : 'var(--gold)');
     addr.style.cssText = 'font-size:12px;color:var(--muted);margin:3px 0 8px';
 
     const listBox = el('div');
@@ -909,7 +949,12 @@ function renderMgrOrders() {
     const actions = el('div');
     actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
 
-    const bDel = el('button', 'btn btn-green btn-sm', '✓ Delivered');
+    const bVer = el('button', 'btn btn-gold btn-sm', o.status === 'VERIFIED' ? '✅ Verified' : '✓ Verify Payment & Order');
+    bVer.type = 'button';
+    if (o.status === 'VERIFIED') bVer.disabled = true;
+    bVer.onclick = () => updateMgrOrder(o.id, 'VERIFIED');
+
+    const bDel = el('button', 'btn btn-green btn-sm', '🚚 Delivered');
     bDel.type = 'button';
     bDel.onclick = () => updateMgrOrder(o.id, 'DELIVERED');
 
@@ -921,8 +966,8 @@ function renderMgrOrders() {
     bCan.type = 'button';
     bCan.onclick = () => { if (confirm('Cancel this order?')) updateMgrOrder(o.id, 'CANCELLED'); };
 
-    actions.append(bDel, bCall, bCan);
-    card.append(head, cust, addr, listBox, actions);
+    actions.append(bVer, bDel, bCall, bCan);
+    card.append(head, cust, addr, payTag, listBox, actions);
     box.appendChild(card);
   });
 }
