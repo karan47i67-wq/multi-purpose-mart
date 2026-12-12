@@ -154,7 +154,7 @@
     </div>
     <div class="tb-actions">
       <button type="button" id="soundBtn" class="btn btn-ghost btn-sm" onclick="toggleSound()">🔊 Sound</button>
-      <button type="button" id="mgrBtn" class="btn btn-gold btn-sm" onclick="openManager()">🔐 Store Manager</button>
+      
     </div>
   </header>
 
@@ -590,7 +590,19 @@ function updateCartBar() {
   }
 }
 
+
+function loadSavedProfile() {
+  try {
+    const prof = JSON.parse(localStorage.getItem('mps_cust_profile') || '{}');
+    if (prof.name && document.getElementById('custName')) document.getElementById('custName').value = prof.name;
+    if (prof.phone && document.getElementById('custPhone')) document.getElementById('custPhone').value = prof.phone;
+    if (prof.address && document.getElementById('custAddress')) document.getElementById('custAddress').value = prof.address;
+    if (prof.pay && document.getElementById('custPay')) document.getElementById('custPay').value = prof.pay;
+  } catch (e) {}
+}
+
 function openCheckout() {
+  loadSavedProfile();
   const res = getCartTotals();
   if (res.count <= 0) return;
   const box = document.getElementById('cartList');
@@ -861,7 +873,8 @@ function lockManager() {
   managerPin = '';
   document.getElementById('managerView').classList.add('hidden');
   document.getElementById('storeView').classList.remove('hidden');
-  initStore(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
+  loadSavedProfile();
+initStore(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 }
 function switchMgrTab(tab) {
   document.querySelectorAll('#managerView .tab').forEach((b) => {
@@ -1369,6 +1382,7 @@ function renderMgrSettings() {
   box.append(p1, p2);
 }
 
+loadSavedProfile();
 initStore(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 </script>
 </body>
