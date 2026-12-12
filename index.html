@@ -176,7 +176,7 @@
             <div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div>
           </div>
           <div style="display:flex;gap:6px">
-            <button type="button" class="btn btn-green btn-sm" onclick="resendActiveWhatsApp()">📲 WhatsApp</button>
+            
             <button type="button" class="btn btn-ghost btn-sm" onclick="clearSavedOrder()">Dismiss</button>
           </div>
         </div>
@@ -227,11 +227,12 @@
           <textarea id="custAddress" class="input" rows="2" placeholder="e.g. Patti Rawal Ki, Near Gurdwara Sahib, Rurka Kalan" required></textarea>
         </div>
         <p id="checkoutErr" style="color:var(--red);font-size:12px;font-weight:700;margin:0 0 8px"></p>
-        <button type="submit" id="placeOrderBtn" class="btn btn-gold w-full">✓ Place Order &amp; Send on WhatsApp</button>
+        <div class="field"><label>Payment Method *</label><select id="custPay" class="input"><option value="CASH">💵 Cash on Delivery (Pay after Owner Call)</option><option value="UPI">📲 UPI / GPay / PhonePe (Owner will Call & Verify)</option></select></div><button type="submit" id="placeOrderBtn" class="btn btn-gold w-full">Review Final Bill →</button>
       </form>
     </div>
   </div>
 
+  <div id="reviewModal" class="modal-bg hidden"><div class="modal"><div style="text-align:center;margin-bottom:8px"><div style="font-size:11px;color:var(--gold);font-weight:800">FINAL BILL PREVIEW</div><h3 style="margin:2px 0;color:var(--gold)">Check Your Order Before Confirming</h3></div><div id="reviewBillBody" style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:13px;margin-bottom:12px"></div><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost w-full" onclick="editFromReview()">✎ Edit Order</button><button type="button" id="finalConfirmBtn" class="btn btn-gold w-full" onclick="finalConfirmOrder()">✓ Final Done & Order</button></div></div></div>
   <div id="confirmModal" class="modal-bg hidden">
     <div class="modal" style="text-align:center">
       <div style="font-size:40px">🎉</div>
@@ -239,7 +240,7 @@
       <div id="confirmOrderNo" style="font-size:24px;font-weight:900;margin:4px 0"></div>
       <p style="font-size:13px;color:var(--muted);margin:4px 0 12px">MULTI-PURPOSE STORE · Patti Rawal Ki, Rurka Kalan</p>
       <div id="confirmBill" style="text-align:left;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px;font-size:13px;margin-bottom:12px"></div>
-      <button type="button" class="btn btn-green w-full" style="margin-bottom:8px" onclick="resendActiveWhatsApp()">📲 Optional: Share Receipt on WhatsApp</button>
+      
       <button type="button" class="btn btn-ghost w-full" onclick="closeConfirm()">Done</button>
     </div>
   </div>
