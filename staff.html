@@ -302,6 +302,62 @@
 const SB_URL = 'https://' + 'cxxedkygdbciakkkvlqh' + '.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4eGVka3lnZGJjaWFra2t2bHFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwNjYzMDMsImV4cCI6MjExMjY0MjMwM30.T1IAQyAhDSjh7TjRXMQ7BESEduV0XLyy_OkODxWF3KQ';
 const WA_NUM = '917009076724';
+const STORE_UPI_ID = 'mab.037216053720006@axisbank';
+
+function buildUpiDeepLink(amount, orderNote) {
+  const amt = Math.max(1, Math.round(Number(amount) || 0));
+  return 'upi://pay?pa=' + encodeURIComponent(STORE_UPI_ID) +
+    '&pn=' + encodeURIComponent('MULTI-PURPOSE STORE') +
+    '&am=' + amt +
+    '&cu=INR&tn=' + encodeURIComponent(orderNote || 'Multi-Purpose Store Order');
+}
+
+function copyStoreUpi() {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(STORE_UPI_ID).then(() => showToast('📋 UPI ID Copied: ' + STORE_UPI_ID));
+  } else {
+    showToast('UPI ID: ' + STORE_UPI_ID);
+  }
+}
+
+function appendUpiPaymentBox(container, amount, orderNote) {
+  const wrap = el('div');
+  wrap.style.cssText = 'margin-top:10px;padding:10px;border-radius:10px;background:#1A1710;border:1px solid var(--gold);text-align:center';
+
+  const title = el('div', '', '📲 PAY ₹' + amount + ' VIA UPI / GPAY / PHONEPE');
+  title.style.cssText = 'font-size:11px;font-weight:900;color:var(--gold);margin-bottom:6px';
+
+  const qrHolder = el('div');
+  qrHolder.style.cssText = 'background:#fff;padding:8px;border-radius:10px;display:inline-block;margin:4px auto';
+
+  const upiUri = buildUpiDeepLink(amount, orderNote);
+  (window.QRCode ? Promise.resolve() : loadScript('https://cloudflare.com')).then(() => {
+    if (window.QRCode) {
+      qrHolder.innerHTML = '';
+      new window.QRCode(qrHolder, { text: upiUri, width: 150, height: 150, colorDark: '#000000', colorLight: '#ffffff' });
+    }
+  });
+
+  const idRow = el('div');
+  idRow.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;flex-wrap:wrap';
+  const idTxt = el('span', '', STORE_UPI_ID);
+  idTxt.style.cssText = 'font-size:12px;font-weight:800;color:var(--text);word-break:break-all';
+  const cBtn = el('button', 'btn btn-ghost btn-sm', '📋 Copy UPI');
+  cBtn.type = 'button';
+  cBtn.onclick = copyStoreUpi;
+  idRow.append(idTxt, cBtn);
+
+  const payLink = el('a', 'btn btn-gold btn-sm w-full', '📲 Open GPay / PhonePe / Paytm (₹' + amount + ')');
+  payLink.href = upiUri;
+  payLink.style.cssText = 'margin-top:8px;text-decoration:none';
+
+  const note = el('div', '', 'After paying, tap Final Done — Owner will verify & deliver.');
+  note.style.cssText = 'font-size:11px;color:var(--muted);margin-top:5px';
+
+  wrap.append(title, qrHolder, idRow, payLink, note);
+  container.appendChild(wrap);
+}
+
 const CATS = ['All Store', 'Grocery', 'Stationery', 'Cosmetics', 'Gifts & Toys', 'Household', 'Services', 'General'];
 
 let sb = null;
@@ -711,6 +767,9 @@ function submitOrder(e) {
   tot.style.cssText = 'display:flex;justify-content:space-between;font-size:15px;font-weight:900;color:var(--gold)';
   tot.append(el('span', '', 'Total (' + res.count + ' items)'), el('span', '', '₹' + res.total));
   rb.appendChild(tot);
+  if (pay === 'UPI') {
+    appendUpiPaymentBox(rb, res.total, 'Multi-Purpose Store Order');
+  }
 
   closeCheckout();
   document.getElementById('reviewModal').classList.remove('hidden');
@@ -787,6 +846,9 @@ async function finalConfirmOrder() {
     totRow.style.cssText = 'display:flex;justify-content:space-between;font-size:15px;color:var(--gold);font-weight:800';
     totRow.append(el('span', '', 'Total'), el('span', '', '₹' + savedOrder.total));
     billBox.appendChild(totRow);
+    if (savedOrder.payment_method === 'UPI') {
+      appendUpiPaymentBox(billBox, savedOrder.total, 'Order #' + savedOrder.order_no);
+    }
 
     document.getElementById('confirmModal').classList.remove('hidden');
   } catch (err) {
