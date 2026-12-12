@@ -374,6 +374,7 @@ let cart = {};
 let soundMuted = false;
 let audioCtx = null;
 let storeOpen = true;
+let showPhotos = true;
 let activeOrder = null;
 let managerPin = '';
 let mgrOrders = [];
@@ -611,10 +612,13 @@ async function initStore() {
 
   if (sb) {
     try {
-      const { data: isOpen } = await sb.rpc('get_mart_status');
-      if (isOpen === false) {
-        storeOpen = false;
-        document.getElementById('closedBanner').classList.remove('hidden');
+      const { data: cfg } = await sb.rpc('get_mart_config');
+      if (cfg && typeof cfg.mart_open === 'boolean') {
+        storeOpen = cfg.mart_open;
+        document.getElementById('closedBanner').classList.toggle('hidden', storeOpen);
+      }
+      if (cfg && typeof cfg.show_photos === 'boolean') {
+        showPhotos = cfg.show_photos;
       }
     } catch (e) {}
 
@@ -761,14 +765,17 @@ function renderGrid() {
 
     const card = el('div', 'card');
     const top = el('div');
-    if (p.image_url) {
-      const img = el('img', 'card-img');
-      img.src = p.image_url;
-      img.alt = p.name;
-      img.loading = 'lazy';
-      top.appendChild(img);
-    } else {
-      top.appendChild(el('div', 'card-img', '🛍️'));
+    if (showPhotos) {
+      if (p.image_url) {
+        const img = el('img', 'card-img');
+        img.src = p.image_url;
+        img.alt = p.name;
+        img.loading = 'lazy';
+        img.onerror = () => { img.replaceWith(el('div', 'card-img', catIcon(p.category))); };
+        top.appendChild(img);
+      } else {
+        top.appendChild(el('div', 'card-img', catIcon(p.category)));
+      }
     }
     top.appendChild(el('div', 'card-cat', p.category || 'General'));
     top.appendChild(el('div', 'card-name', p.name));
@@ -1941,7 +1948,21 @@ function renderMgrSettings() {
   bOpen.type = 'button'; bOpen.onclick = async () => { await sb.rpc('mart_update_settings', { p_pin: managerPin, p_open: true, p_new_pin: null }); storeOpen = true; showToast('Store is OPEN'); };
   const bClose = el('button', 'btn btn-danger btn-sm', '✕ Set Store CLOSED');
   bClose.type = 'button'; bClose.onclick = async () => { await sb.rpc('mart_update_settings', { p_pin: managerPin, p_open: false, p_new_pin: null }); storeOpen = false; showToast('Store is CLOSED'); };
-  row.append(bOpen, bClose);
+  const bPhOn = el('button', 'btn btn-gold btn-sm', '🖼️ Photos ON');
+  bPhOn.type = 'button';
+  bPhOn.onclick = async () => {
+    const { error } = await sb.rpc('mart_update_settings', { p_pin: managerPin, p_open: null, p_new_pin: null, p_show_photos: true });
+    if (error) { showToast('Error: ' + error.message); return; }
+    showPhotos = true; showToast('🖼️ Customer Photos turned ON');
+  };
+  const bPhOff = el('button', 'btn btn-ghost btn-sm', '🚫 Photos OFF');
+  bPhOff.type = 'button';
+  bPhOff.onclick = async () => {
+    const { error } = await sb.rpc('mart_update_settings', { p_pin: managerPin, p_open: null, p_new_pin: null, p_show_photos: false });
+    if (error) { showToast('Error: ' + error.message); return; }
+    showPhotos = false; showToast('🚫 Customer Photos turned OFF (Text & Price only)');
+  };
+  row.append(bOpen, bClose, bPhOn, bPhOff);
 
   const f = el('div', 'field');
   const pInp = el('input', 'input'); pInp.id = 'newMgrPin'; pInp.type = 'password'; pInp.placeholder = 'New 4–8 digit PIN';
