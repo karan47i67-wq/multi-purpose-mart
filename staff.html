@@ -880,7 +880,8 @@ function lockManager() {
   managerPin = '';
   document.getElementById('managerView').classList.add('hidden');
   document.getElementById('storeView').classList.remove('hidden');
-  loadSavedProfile();
+  initStore();
+}
 
 function askCancelCustomerOrder() {
   if (!activeOrder) return;
