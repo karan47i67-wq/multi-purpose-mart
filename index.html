@@ -239,7 +239,7 @@
       <div id="confirmOrderNo" style="font-size:24px;font-weight:900;margin:4px 0"></div>
       <p style="font-size:13px;color:var(--muted);margin:4px 0 12px">MULTI-PURPOSE STORE · Patti Rawal Ki, Rurka Kalan</p>
       <div id="confirmBill" style="text-align:left;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px;font-size:13px;margin-bottom:12px"></div>
-      <button type="button" class="btn btn-green w-full" style="margin-bottom:8px" onclick="resendActiveWhatsApp()">📲 Send Bill on WhatsApp</button>
+      <button type="button" class="btn btn-green w-full" style="margin-bottom:8px" onclick="resendActiveWhatsApp()">📲 Optional: Share Receipt on WhatsApp</button>
       <button type="button" class="btn btn-ghost w-full" onclick="closeConfirm()">Done</button>
     </div>
   </div>
@@ -317,6 +317,14 @@ let activeOrder = null;
 let managerPin = '';
 let mgrOrders = [];
 let posCart = {};
+let knownOrderIds = new Set();
+let ordersPrimed = false;
+setInterval(() => {
+  if (managerPin && !document.getElementById('managerView').classList.contains('hidden')) {
+    refreshManagerData(true);
+  }
+}, 5000);
+
 
 function el(tag, cls, text) {
   const d = document.createElement(tag);
@@ -717,12 +725,12 @@ async function submitOrder(e) {
     billBox.appendChild(totRow);
 
     document.getElementById('confirmModal').classList.remove('hidden');
-    window.open(buildWhatsAppUrl(savedOrder), '_blank');
+    
   } catch (err) {
     errEl.textContent = err && err.message ? err.message : 'Failed to place order.';
   } finally {
     btn.disabled = false;
-    btn.textContent = '✓ Place Order & Send on WhatsApp';
+    btn.textContent = '✓ Place Home Delivery Order';
   }
 }
 
