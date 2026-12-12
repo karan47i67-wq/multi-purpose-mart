@@ -235,7 +235,7 @@
       <div id="cartList" style="max-height:210px;overflow-y:auto;margin-bottom:10px"></div>
       <div style="display:flex;justify-content:space-between;font-weight:900;font-size:16px;padding:8px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:12px">
         <span>Grand Total</span>
-        <span id="checkoutTotal" style="color:var(--gold)">₹0</span>
+        <span id="checkoutTotal" style="color:var(--gold)">Rate on Call</span>
       </div>
       <form id="checkoutForm" onsubmit="submitOrder(event)">
         <div class="field">
@@ -959,7 +959,7 @@ function openCheckout() {
     row.append(left, qbox);
     box.appendChild(row);
   });
-  document.getElementById('checkoutTotal').textContent = fmtOrderGrandTotal(res.items, res.total);
+  document.getElementById('checkoutTotal').textContent = fmtOrderGrandTotal(typeof items !== 'undefined' ? items : (typeof res !== 'undefined' ? res.items : []), typeof total !== 'undefined' ? total : (typeof res !== 'undefined' ? res.total : 0));
   document.getElementById('checkoutErr').textContent = '';
   document.getElementById('checkoutModal').classList.remove('hidden');
 }
