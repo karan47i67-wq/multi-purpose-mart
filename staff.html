@@ -390,6 +390,15 @@ function parseItems(raw) {
   }
   return [];
 }
+function detectSmartCategory(name) {
+  const n = ' ' + String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+  if (/ (notebook|copy|copies|register|pen|pens|pencil|pencils|eraser|rubber|sharpener|cutter|scale|ruler|marker|highlighter|crayon|color|colour|chart|file|folder|stapler|pin|glue|fevicol|tape|scissor|geometry|compass|school bag|diary|paper|a4|envelope|exam|slate|chalk|ink) /.test(n)) return 'Stationery';
+  if (/ (cream|lotion|face wash|facewash|shampoo|conditioner|soap|sabun|saban|body wash|perfume|deo|deodorant|lipstick|kajal|liner|powder|talc|serum|sunscreen|moisturizer|hair oil|gel|razor|shaving|foam|comb|kanghi|brush|toothpaste|paste|toothbrush|sanitary|whisper|stayfree|pad|pads|diaper|pampers|vaseline|nivea|ponds|dove|lux|lifebuoy|dettol|pears|sunsilk|clinic plus|head shoulders|garnier|lakme|himalaya) /.test(n)) return 'Cosmetics';
+  if (/ (toy|toys|khilona|teddy|doll|gudiya|ball|bat|car|game|ludo|chess|carrom|puzzle|gift|card|bouquet|balloon|birthday|candle|ribbon|watch|frame|keychain|keyring|showpiece) /.test(n)) return 'Gifts & Toys';
+  if (/ (harpic|lizol|surf|surf excel|tide|ariel|rin|vim|wheel|ghadi|detergent|washing|dishwash|cleaner|phenyl|finail|bleach|broom|jhadu|mop|pocha|bucket|balti|mug|magga|wiper|scrubber|juna|sponge|tissue|napkin|foil|garbage|polythene|mosquito|hit|all out|good knight|mortein|coil|agarbatti|dhoop|matchbox|machis|bulb|led|tube|battery|cell|lock|tala|hanger|clip) /.test(n)) return 'Household';
+  if (/ (print|printout|photocopy|xerox|scan|lamination|recharge|bill pay|ticket|form|repair|service|delivery|online work) /.test(n)) return 'Services';
+  return 'Grocery';
+}
 function el(tag, cls, text) {
   const d = document.createElement(tag);
   if (cls) d.className = cls;
@@ -1435,46 +1444,50 @@ async function runBulkImport() {
   const taEl = document.getElementById('bulkText');
   const raw = taEl ? (taEl.value || '') : '';
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) { showToast('Paste items first (e.g. Sugar 1kg - 45)'); return; }
+  if (lines.length === 0) { showToast('Paste items first (e.g. Aashirvaad Atta 5kg - 240)'); return; }
 
   const validCats = ['Grocery', 'Stationery', 'Cosmetics', 'Gifts & Toys', 'Household', 'Services', 'General'];
   const batch = [];
+  let skipped = 0;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    let name = '', price = NaN, cat = '';
+    let name = '', priceStr = '', cat = '';
 
-    // Support Tab (Excel), Pipe |, Comma, or Dash/Colon/Equals separated lines
     if (line.includes('\t') || line.includes('|')) {
       const cols = line.split(/[\t|]+/).map((c) => c.trim()).filter(Boolean);
       if (cols.length >= 2) {
         name = cols[0];
-        price = Math.round(Number(cols[1].replace(/[^0-9.]/g, '')));
+        priceStr = cols[1];
         if (cols[2]) cat = cols[2];
       }
     } else {
-      // Split from the right so hyphenated names like "Coca-Cola 2L - 95" work 100%
       const parts = line.split(/\s*[-:–—=]\s*/).map((c) => c.trim()).filter(Boolean);
       if (parts.length >= 2) {
         const last = parts[parts.length - 1];
         const secondLast = parts[parts.length - 2];
-        const lastNum = Number(last.replace(/[^0-9.]/g, ''));
-        const secNum = Number(secondLast.replace(/[^0-9.]/g, ''));
+        const lastClean = last.replace(/(?:rs\.?|inr|₹|\/-)/gi, '').trim();
+        const secClean = secondLast.replace(/(?:rs\.?|inr|₹|\/-)/gi, '').trim();
 
-        if (parts.length >= 3 && Number.isFinite(secNum) && secondLast.replace(/[^0-9.]/g, '') !== '' && isNaN(lastNum)) {
+        if (parts.length >= 3 && /^\d+(\.\d+)?$/.test(secClean) && !/^\d+(\.\d+)?$/.test(lastClean)) {
           cat = last;
-          price = Math.round(secNum);
+          priceStr = secClean;
           name = parts.slice(0, -2).join(' - ');
-        } else if (Number.isFinite(lastNum) && last.replace(/[^0-9.]/g, '') !== '') {
-          price = Math.round(lastNum);
+        } else if (/^\d+(\.\d+)?$/.test(lastClean)) {
+          priceStr = lastClean;
           name = parts.slice(0, -1).join(' - ');
         }
       }
     }
 
-    if (!name || !Number.isFinite(price) || price < 0) continue;
+    const cleanNum = String(priceStr || '').replace(/(?:rs\.?|inr|₹|\/-|\s)/gi, '');
+    const price = /^\d+(\.\d+)?$/.test(cleanNum) ? Math.round(Number(cleanNum)) : NaN;
 
-    // Match explicit category if given, else auto-detect smartly
+    if (!name || !Number.isFinite(price) || price < 0) {
+      skipped++;
+      continue;
+    }
+
     let finalCat = '';
     if (cat) {
       const found = validCats.find((vc) => vc.toLowerCase() === cat.toLowerCase());
@@ -1487,35 +1500,40 @@ async function runBulkImport() {
   }
 
   if (batch.length === 0) {
-    showToast('Invalid format! Use: Item Name - Price (e.g. Sugar 1kg - 45)');
+    showToast('No valid lines found! Format: Item Name - Price (e.g. Sugar 1kg - 45)');
     return;
   }
 
   const btn = document.getElementById('bulkImportBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Importing ' + batch.length + ' items...'; }
+  if (btn) btn.disabled = true;
 
   try {
-    const { data, error } = await sb.rpc('mart_bulk_insert_products', { p_pin: managerPin, p_items: batch });
-    if (error) {
-      // Fallback row-by-row if batch RPC is unavailable
-      let added = 0;
-      for (let j = 0; j < batch.length; j++) {
-        const it = batch[j];
-        const { error: e2 } = await sb.rpc('mart_upsert_product', {
-          p_pin: managerPin, p_id: null, p_name: it.name, p_price: it.price, p_category: it.category, p_image_url: null, p_in_stock: true
-        });
-        if (!e2) added++;
+    let totalImported = 0;
+    const CHUNK = 500;
+    for (let start = 0; start < batch.length; start += CHUNK) {
+      const slice = batch.slice(start, start + CHUNK);
+      if (btn) btn.textContent = 'Importing ' + Math.min(start + slice.length, batch.length) + ' / ' + batch.length + '...';
+
+      const { data, error } = await sb.rpc('mart_bulk_insert_products', { p_pin: managerPin, p_items: slice });
+      if (error) {
+        for (let j = 0; j < slice.length; j++) {
+          const it = slice[j];
+          const { error: e2 } = await sb.rpc('mart_upsert_product', {
+            p_pin: managerPin, p_id: null, p_name: it.name, p_price: it.price, p_category: it.category, p_image_url: null, p_in_stock: true
+          });
+          if (!e2) totalImported++;
+        }
+      } else {
+        totalImported += (Number(data) || slice.length);
       }
-      if (added === 0) throw error;
-      if (taEl) taEl.value = '';
-      showToast('✅ Imported ' + added + ' items!');
-    } else {
-      if (taEl) taEl.value = '';
-      showToast('✅ Imported ' + (data || batch.length) + ' items in 1 second!');
     }
+
+    if (taEl) taEl.value = '';
+    const skipMsg = skipped > 0 ? ' (' + skipped + ' invalid lines skipped)' : '';
+    showToast('✅ ' + totalImported + ' items added accurately!' + skipMsg);
     await refreshManagerData(false);
   } catch (err) {
-    showToast('❌ Import Error: ' + (err && err.message ? err.message : 'Check PIN or Network'));
+    showToast('❌ Error: ' + (err && err.message ? err.message : 'Check PIN or Network'));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Import All Valid Lines'; }
   }
