@@ -1451,69 +1451,80 @@ async function pollCustomerActiveOrder() {
         const cb = document.getElementById('closedBanner');
         if (cb) cb.classList.toggle('hidden', storeOpen);
       }
-      if (cfg && typeof cfg.show_photos === 'boolean' && cfg.show_photos !== showPhotos) {
-        showPhotos = false;
-        renderGrid();
-      }
     } catch (e) {}
   }
   if (!sb || !activeOrder || !activeOrder.id) return;
+
   try {
-    const { data } = await sb.rpc('get_customer_order_status', {
+    const { data, error } = await sb.rpc('get_customer_order_status', {
       p_id: String(activeOrder.id),
       p_phone: String(activeOrder.phone || '')
     });
+    if (error) return;
     if (!data) {
       const placedMs = Number(activeOrder.placed_at_ms) || 0;
-      if (placedMs > 0 && (Date.now() - placedMs) > 6000) {
+      if (placedMs > 0 && (Date.now() - placedMs) > 5000) {
         clearSavedOrder();
       }
       return;
     }
+
     const st = String(data.status || 'NEW').toUpperCase();
+    activeOrder.status = st;
+    localStorage.setItem('mps_active_order', JSON.stringify(activeOrder));
+
+    const badge = document.getElementById('custOrderStatus');
+    const s1 = document.getElementById('trkS1');
+    const s2 = document.getElementById('trkS2');
+    const s3 = document.getElementById('trkS3');
+    const fill = document.getElementById('trkFill');
+
     if (st === 'CANCELLED' || st === 'REJECTED') {
-      document.getElementById('ownerCancelledMsg').textContent =
-        'Your Order #' + (data.order_no || activeOrder.order_no) + ' (' + fmtOrderGrandTotal(data.items || activeOrder.items, data.total || activeOrder.total) + ') was cancelled by MULTIPURPOSE STORE.';
-      document.getElementById('ownerCancelledModal').classList.remove('hidden');
+      const ordNo = data.order_no || activeOrder.order_no || '';
       clearSavedOrder();
+      playSound('error');
+      const cancelMsgEl = document.getElementById('storeCancelledMsg');
+      const cancelMod = document.getElementById('storeCancelledModal');
+      if (cancelMsgEl && cancelMod) {
+        cancelMsgEl.textContent = 'Your Order #' + ordNo + ' was cancelled by MULTIPURPOSE STORE.';
+        cancelMod.classList.remove('hidden');
+      } else {
+        showToast('⚠️ Order #' + ordNo + ' was cancelled by store.');
+      }
       return;
     }
-    activeOrder.status = st;
-    try { localStorage.setItem('mps_active_order', JSON.stringify(activeOrder)); } catch (e) {}
-    const badge = document.getElementById('activeOrderBadge');
-    const cBtn = document.getElementById('custCancelTriggerBtn');
-    const dBtn = document.getElementById('custDismissBtn');
-    if (badge) {
-      const s1 = document.getElementById('trkS1');
-      const s2 = document.getElementById('trkS2');
-      const s3 = document.getElementById('trkS3');
-      const fill = document.getElementById('trkFill');
-      if (st === 'VERIFIED') {
+
+    if (st === 'VERIFIED') {
+      if (badge) {
         badge.textContent = '✅ VERIFIED BY STORE · OUT FOR DELIVERY';
         badge.style.color = 'var(--green)';
-        if (s1) s1.className = 'trk-step done';
-        if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
-        if (s3) { s3.className = 'trk-step active'; s3.textContent = '3. Delivering 🛵'; }
-        if (fill) fill.style.width = '72%';
-      } else if (st === 'DELIVERED') {
+      }
+      if (s1) s1.className = 'trk-step done';
+      if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
+      if (s3) { s3.className = 'trk-step active'; s3.textContent = '3. Delivering 🛵'; }
+      if (fill) fill.style.width = '72%';
+    } else if (st === 'DELIVERED') {
+      if (badge) {
         badge.textContent = '🎉 ORDER DELIVERED!';
         badge.style.color = 'var(--green)';
-        if (s1) s1.className = 'trk-step done';
-        if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
-        if (s3) { s3.className = 'trk-step done'; s3.textContent = '3. Delivered 🎉'; }
-        if (fill) fill.style.width = '100%';
-        playSound('win');
-        showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you!');
-        setTimeout(() => clearSavedOrder(), 3500);
-        return;
-      } else {
+      }
+      if (s1) s1.className = 'trk-step done';
+      if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
+      if (s3) { s3.className = 'trk-step done'; s3.textContent = '3. Delivered 🎉'; }
+      if (fill) fill.style.width = '100%';
+      playSound('win');
+      showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you!');
+      setTimeout(() => clearSavedOrder(), 3500);
+      return;
+    } else {
+      if (badge) {
         badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
         badge.style.color = 'var(--gold)';
-        if (s1) s1.className = 'trk-step done';
-        if (s2) { s2.className = 'trk-step active'; s2.textContent = '2. Verifying...'; }
-        if (s3) { s3.className = 'trk-step'; s3.textContent = '3. Delivery'; }
-        if (fill) fill.style.width = '35%';
       }
+      if (s1) s1.className = 'trk-step done';
+      if (s2) { s2.className = 'trk-step active'; s2.textContent = '2. Verifying...'; }
+      if (s3) { s3.className = 'trk-step'; s3.textContent = '3. Delivery'; }
+      if (fill) fill.style.width = '35%';
     }
   } catch (e) {}
 }
