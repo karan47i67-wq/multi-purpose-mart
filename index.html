@@ -1519,11 +1519,16 @@ function renderMgrSettings() {
   const p2 = el('div', 'panel'); p2.style.textAlign = 'center';
   const h2 = el('h2', '', 'MULTI-PURPOSE STORE'); h2.style.cssText = 'margin:0 0 4px;color:var(--gold)';
   const sub = el('p', '', 'Patti Rawal Ki, Rurka Kalan · Scan for Home Delivery'); sub.style.cssText = 'font-size:12px;color:var(--muted);margin:0 0 10px';
-  const img = document.createElement('img'); img.src = qrSrc; img.alt = 'Store QR';
-  img.style.cssText = 'background:#fff;padding:10px;border-radius:12px;width:200px;height:200px';
+  const qrBox = el('div');
+  qrBox.style.cssText = 'background:#fff;padding:14px;border-radius:14px;display:inline-block;margin:6px auto';
+  loadScript('https://cloudflare.com).then(() => {
+    if (window.QRCode) new window.QRCode(qrBox, { text: liveUrl, width: 210, height: 210, colorDark: "#000000", colorLight: "#ffffff" });
+  });
+  const urlTxt = el('div', '', liveUrl.replace(/^https?:\/\//, ''));
+  urlTxt.style.cssText = 'font-size:12px;color:var(--gold);font-weight:800;margin-top:6px';
   const bPrint = el('button', 'btn btn-gold', '🖨️ Print Store QR Poster');
   bPrint.type = 'button'; bPrint.style.marginTop = '10px'; bPrint.onclick = () => window.print();
-  p2.append(h2, sub, img, el('div', '', ''), bPrint);
+  p2.append(h2, sub, qrBox, urlTxt, el('div', '', ''), bPrint);
 
   box.append(p1, p2);
 }
