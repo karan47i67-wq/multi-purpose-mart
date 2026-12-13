@@ -1300,7 +1300,7 @@ function openManager() {
   document.getElementById('pinModal').classList.remove('hidden');
 }
 
-function closePinModal() {
+function closePinModal() { if (window.location.pathname.includes('staff')) return;
   document.getElementById('pinModal').classList.add('hidden');
 }
 
@@ -1460,7 +1460,7 @@ function openManager() {
   document.getElementById('pinModal').classList.remove('hidden');
 }
 
-function closePinModal() {
+function closePinModal() { if (window.location.pathname.includes('staff')) return;
   document.getElementById('pinModal').classList.add('hidden');
 }
 
