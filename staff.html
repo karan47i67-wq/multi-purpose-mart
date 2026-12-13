@@ -1762,7 +1762,9 @@ async function refreshManagerData(silent) {
 
     if (typeof renderMgrOrders === 'function') renderMgrOrders();
     if (typeof renderMgrPos === 'function') renderMgrPos();
-    if (typeof renderMgrInventory === 'function') renderMgrInventory();
+    const invBox = document.getElementById('mgrTabInv');
+    const isTypingInInv = silent && invBox && invBox.contains(document.activeElement);
+    if (!isTypingInInv && typeof renderMgrInventory === 'function') renderMgrInventory();
     if (typeof renderMgrHistory === 'function') renderMgrHistory();
     if (typeof renderMgrSettings === 'function') renderMgrSettings();
   } catch (err) {
@@ -1981,6 +1983,8 @@ function compressImageToBase64(file) {
 }
 
 function renderMgrInventory() {
+  const prevInvInp = document.querySelector('#mgrTabInv input[placeholder*="Search"]');
+  const preservedInvQuery = prevInvInp ? prevInvInp.value : '';
   const box = document.getElementById('tab-inventory');
   box.innerHTML = '';
 
@@ -2075,6 +2079,10 @@ function renderMgrInventory() {
       ctrl.appendChild(row);
     }
     invListEl.appendChild(ctrl);
+  }
+  const newInvInp = document.querySelector('#mgrTabInv input[placeholder*="Search"]');
+  if (newInvInp && preservedInvQuery && newInvInp.value !== preservedInvQuery) {
+    newInvInp.value = preservedInvQuery;
   }
 }
 
