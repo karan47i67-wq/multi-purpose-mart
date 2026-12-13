@@ -404,7 +404,7 @@ let showPhotos = false;
 let activeOrder = null;
 let managerPin = '';
 let mgrOrders = [];
-let mgrInvLimit = 150;
+let mgrInvLimit = 300;
 let posCart = {};
 let knownOrderIds = new Set();
 let ordersPrimed = false;
@@ -2046,7 +2046,7 @@ function renderMgrInventory() {
   box.append(p1, p2, p3);
   filterInvList();
 
-  const invListEl = document.getElementById('mgrInvList');
+  const invListEl = document.getElementById('mgrInvList') || document.getElementById('invList') || document.querySelector('#mgrTabInv .inv-list, #mgrTabInv > div:last-child');
   if (invListEl && !document.getElementById('mgrAzControls')) {
     const qVal = (document.getElementById('mgrInvSearch')?.value || '').trim().toLowerCase();
     const totalFiltered = allProducts.filter((p) => !qVal || String(p.name || '').toLowerCase().includes(qVal)).length;
