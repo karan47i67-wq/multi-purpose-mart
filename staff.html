@@ -1300,7 +1300,7 @@ function openManager() {
   document.getElementById('pinModal').classList.remove('hidden');
 }
 
-function closePinModal() { if (window.location.pathname.includes('staff')) { document.getElementById('pinInput').value = ''; return; }
+function closePinModal() {
   document.getElementById('pinModal').classList.add('hidden');
 }
 
@@ -1328,9 +1328,12 @@ async function verifyPinSubmit(e) {
     if (ok) {
       managerPin = pin;
       sessionStorage.removeItem('mps_pin_fails');
-      closePinModal();
-      document.getElementById('storeView').classList.add('hidden');
-      document.getElementById('managerView').classList.remove('hidden');
+      const pm = document.getElementById('pinModal');
+      if (pm) { pm.classList.add('hidden'); pm.style.display = 'none'; }
+      const sv = document.getElementById('storeView') || document.getElementById('customerView');
+      if (sv) sv.classList.add('hidden');
+      const mv = document.getElementById('managerView');
+      if (mv) { mv.classList.remove('hidden'); mv.style.display = 'block'; }
       refreshManagerData();
     } else {
       const fails = Number(sessionStorage.getItem('mps_pin_fails') || 0) + 1;
@@ -1460,7 +1463,7 @@ function openManager() {
   document.getElementById('pinModal').classList.remove('hidden');
 }
 
-function closePinModal() { if (window.location.pathname.includes('staff')) { document.getElementById('pinInput').value = ''; return; }
+function closePinModal() {
   document.getElementById('pinModal').classList.add('hidden');
 }
 
@@ -1488,9 +1491,12 @@ async function verifyPinSubmit(e) {
     if (ok) {
       managerPin = pin;
       sessionStorage.removeItem('mps_pin_fails');
-      closePinModal();
-      document.getElementById('storeView').classList.add('hidden');
-      document.getElementById('managerView').classList.remove('hidden');
+      const pm = document.getElementById('pinModal');
+      if (pm) { pm.classList.add('hidden'); pm.style.display = 'none'; }
+      const sv = document.getElementById('storeView') || document.getElementById('customerView');
+      if (sv) sv.classList.add('hidden');
+      const mv = document.getElementById('managerView');
+      if (mv) { mv.classList.remove('hidden'); mv.style.display = 'block'; }
       refreshManagerData();
     } else {
       const fails = Number(sessionStorage.getItem('mps_pin_fails') || 0) + 1;
