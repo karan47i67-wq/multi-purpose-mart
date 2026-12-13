@@ -789,8 +789,7 @@ async function submitCustomParchiOrder(e) {
       p_address: address,
       p_payment_method: 'CASH',
       p_items: customItemsList,
-      p_total: 0,
-      p_order_date: todayISTDate()
+      p_total: 0
     });
     if (error) throw error;
 
