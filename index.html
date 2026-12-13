@@ -1671,6 +1671,13 @@ updateCancelCountdown();
 if (activeOrder && (Number(activeOrder.order_no) === 119 || (!activeOrder.placed_at_ms && activeOrder.created_at && (Date.now() - new Date(activeOrder.created_at).getTime()) > 7200000))) {
   clearSavedOrder();
 }
+
+if (activeOrder) {
+  const ageMs = Date.now() - (Number(activeOrder.placed_at_ms) || (activeOrder.created_at ? new Date(activeOrder.created_at).getTime() : 0));
+  if (String(activeOrder.status || 'NEW').toUpperCase() === 'NEW' && ageMs > 900000) {
+    clearSavedOrder();
+  }
+}
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 
 function switchMgrTab(tab) {
