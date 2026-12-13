@@ -207,7 +207,7 @@
 
       <div class="filter-row">
         <input id="searchInput" class="search-input" type="text" placeholder="Search 1,000+ store items..." oninput="resetAndRender()" />
-        <button type="button" id="inStockBtn" class="stock-chip" onclick="toggleInStockOnly()">In Stock</button>
+        
       </div>
 
       <div id="catBar" class="cats"></div>
@@ -704,7 +704,7 @@ function resetAndRender() {
   const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
   filteredProducts = allProducts.filter((p) => {
     if (activeCategory !== 'All Store' && p.category !== activeCategory) return false;
-    if (inStockOnly && p.in_stock === false) return false;
+    if (p.in_stock === false) return false;
     if (q && !p.name.toLowerCase().includes(q) && !(p.category || '').toLowerCase().includes(q)) return false;
     return true;
   });
