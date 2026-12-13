@@ -274,6 +274,7 @@
   <div id="delAllItemsModal" class="modal-bg hidden"><div class="modal" style="max-width:390px;text-align:center"><div style="font-size:36px">⚠️</div><h3 id="delAllItemsTitle" style="margin:6px 0;color:var(--red)">Delete ALL Store Items?</h3><p style="font-size:12px;color:var(--muted);margin:0 0 14px">Warning: This will permanently remove every product and photo from your store catalog. This cannot be undone!</p><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost w-full" onclick="closeDelAllItemsModal()">No, Keep Items</button><button type="button" id="confirmDelAllItemsBtn" class="btn btn-danger w-full" onclick="executeDeleteAllItems()">Yes, Delete All Items</button></div></div></div>
   <div id="weightModal" class="modal-bg hidden"><div class="modal" style="max-width:380px;text-align:center"><div style="font-size:28px">⚖️</div><h3 id="weightItemTitle" style="margin:4px 0;color:var(--gold)">Select Weight</h3><p id="weightBaseInfo" style="font-size:12px;color:var(--muted);margin:0 0 12px"></p><div id="weightOptions" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px"></div><button type="button" class="btn btn-ghost w-full" onclick="closeWeightModal()">Cancel</button></div></div>
 <div id="customParchiModal" class="modal-bg hidden"><div class="modal" style="max-width:420px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0;color:var(--gold)">📝 Custom Order / Item List</h3><button type="button" class="btn btn-ghost btn-sm" onclick="closeCustomParchiModal()">✕</button></div><p style="font-size:12px;color:var(--muted);margin:0 0 10px">Write the items and quantities you need below — our store manager will call you to confirm availability and total price.</p><form onsubmit="submitCustomParchiOrder(event)"><div class="field"><label>Items List (Name & Quantity / Weight) *</label><textarea id="parchiItemsText" class="input" rows="4" placeholder="e.g.&#10;1. Chana Dal 500g&#10;2. Kurkure Masala Munch (2 packs)&#10;3. Cumin (Jeera) 100g" required></textarea></div><div class="field"><label>Your Full Name *</label><input id="parchiCustName" class="input" type="text" placeholder="Enter your name" required /></div><div class="field"><label>10-Digit Mobile Number *</label><input id="parchiCustPhone" class="input" type="tel" maxlength="10" placeholder="e.g. 9876543210" required /></div><div class="field"><label>Village / Patti / Landmark Address *</label><input id="parchiCustAddress" class="input" type="text" placeholder="e.g. Patti Rawal Ki, Rurka Kalan" required /></div><div id="parchiErr" style="color:var(--red);font-size:12px;margin-bottom:8px"></div><button type="submit" id="parchiSubmitBtn" class="btn btn-gold w-full">✓ Confirm & Send Custom Order</button></form></div></div>
+  <div id="parchiConfirmModal" class="modal-bg hidden"><div class="modal" style="max-width:420px"><div style="text-align:center;margin-bottom:8px"><div style="font-size:28px">📋</div><h3 style="margin:4px 0;color:var(--gold)">Confirm Your Custom Order</h3><p style="font-size:12px;color:var(--muted);margin:0">Please review your items and delivery details before sending:</p></div><div id="parchiConfirmSummary" style="background:#1A1710;border:1px solid var(--border);border-radius:10px;padding:10px;font-size:12px;margin:10px 0"></div><div id="parchiConfirmErr" style="color:var(--red);font-size:12px;margin-bottom:8px"></div><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost w-full" onclick="editParchiDraft()">✎ Edit List</button><button type="button" id="finalParchiSendBtn" class="btn btn-gold w-full" onclick="executeFinalParchiOrder()">✓ Confirm & Send Now</button></div></div></div>
   <div id="pinModal" class="modal-bg hidden">
     <div class="modal" style="max-width:360px;text-align:center">
       <div style="font-size:32px">🔐</div>
@@ -751,7 +752,9 @@ function closeCustomParchiModal() {
   document.getElementById('customParchiModal').classList.add('hidden');
 }
 
-async function submitCustomParchiOrder(e) {
+let pendingParchiDraft = null;
+
+function submitCustomParchiOrder(e) {
   e.preventDefault();
   const errEl = document.getElementById('parchiErr');
   const rawItems = document.getElementById('parchiItemsText').value.trim();
@@ -759,7 +762,7 @@ async function submitCustomParchiOrder(e) {
   const phone = document.getElementById('parchiCustPhone').value.trim();
   const address = document.getElementById('parchiCustAddress').value.trim();
 
-  if (rawItems.length < 3) { errEl.textContent = 'Please write at least one item name.'; return; }
+  if (rawItems.length < 2) { errEl.textContent = 'Please write at least one item name.'; return; }
   if (name.length < 2) { errEl.textContent = 'Please enter your valid name.'; return; }
   if (!/^[6-9][0-9]{9}$/.test(phone)) { errEl.textContent = 'Enter a valid 10-digit Indian mobile number.'; return; }
   if (address.length < 5) { errEl.textContent = 'Please enter your complete village / patti address.'; return; }
@@ -777,18 +780,54 @@ async function submitCustomParchiOrder(e) {
     qty: 1
   }));
 
-  const btn = document.getElementById('parchiSubmitBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Sending Custom Order...'; }
+  pendingParchiDraft = { name, phone, address, items: customItemsList };
+
+  const box = document.getElementById('parchiConfirmSummary');
+  box.innerHTML = '';
+  const head = el('div', '', '👤 ' + name + ' · 📞 ' + phone);
+  head.style.cssText = 'font-weight:800;color:var(--gold);margin-bottom:4px';
+  const addr = el('div', '', '📍 ' + address);
+  addr.style.cssText = 'color:var(--muted);margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)';
+  box.append(head, addr);
+
+  lines.forEach((line) => {
+    const row = el('div', '', '• ' + line);
+    row.style.cssText = 'padding:2px 0;font-weight:600';
+    box.appendChild(row);
+  });
+
+  const note = el('div', '', 'Rate & availability will be confirmed by Store Manager via phone call.');
+  note.style.cssText = 'margin-top:8px;padding-top:6px;border-top:1px solid var(--border);color:var(--gold);font-size:11px;font-weight:700';
+  box.appendChild(note);
+
+  document.getElementById('parchiConfirmErr').textContent = '';
+  closeCustomParchiModal();
+  document.getElementById('parchiConfirmModal').classList.remove('hidden');
+}
+
+function editParchiDraft() {
+  document.getElementById('parchiConfirmModal').classList.add('hidden');
+  document.getElementById('customParchiModal').classList.remove('hidden');
+}
+
+async function executeFinalParchiOrder() {
+  if (!pendingParchiDraft) return;
+  const errEl = document.getElementById('parchiConfirmErr');
+  const btn = document.getElementById('finalParchiSendBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending to Store...'; }
+  errEl.textContent = '';
 
   try {
     const orderNo = Math.floor(100 + Math.random() * 899);
+    const { name, phone, address, items } = pendingParchiDraft;
+
     const { data, error } = await sb.rpc('place_mart_order', {
       p_order_no: orderNo,
       p_customer_name: name,
       p_phone: phone,
       p_address: address,
       p_payment_method: 'CASH',
-      p_items: customItemsList,
+      p_items: items,
       p_total: 0
     });
     if (error) throw error;
@@ -800,24 +839,25 @@ async function submitCustomParchiOrder(e) {
       phone: phone,
       address: address,
       payment_method: 'CASH',
-      items: customItemsList,
+      items: items,
       total: 0,
       status: 'NEW',
       placed_at_ms: Date.now()
     };
     activeOrder = savedOrder;
     localStorage.setItem('mps_active_order', JSON.stringify(savedOrder));
+    pendingParchiDraft = null;
 
     document.getElementById('parchiItemsText').value = '';
-    closeCustomParchiModal();
+    document.getElementById('parchiConfirmModal').classList.add('hidden');
     renderActiveBanner();
     updateCancelCountdown();
     playSound('win');
-    showToast('✅ Custom Order #' + savedOrder.order_no + ' sent! Manager will call you shortly.');
+    showToast('✅ Custom Order #' + savedOrder.order_no + ' sent to Store Manager!');
   } catch (err) {
-    errEl.textContent = err && err.message ? err.message : 'Failed to send order. Please try again.';
+    errEl.textContent = err && err.message ? err.message : 'Could not send order. Please try again.';
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '✓ Confirm & Send Custom Order'; }
+    if (btn) { btn.disabled = false; btn.textContent = '✓ Confirm & Send Now'; }
   }
 }
 
