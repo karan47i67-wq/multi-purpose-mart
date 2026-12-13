@@ -1268,6 +1268,7 @@ function closeConfirm() {
 }
 
 function renderActiveBanner() {
+  setTimeout(updateCancelCountdown, 30);
   const box = document.getElementById('activeOrderBanner');
   if (!activeOrder) { box.classList.add('hidden'); return; }
   document.getElementById('activeOrderText').textContent = 'Order #' + activeOrder.order_no + ' · ' + fmtOrderGrandTotal(activeOrder.items, activeOrder.total) + ' (' + activeOrder.customer_name + ')';
@@ -1365,7 +1366,7 @@ function updateCancelCountdown() {
   }
   const baseMs = Number(activeOrder.placed_at_ms) || (activeOrder.created_at ? new Date(activeOrder.created_at).getTime() : Date.now());
   const elapsedSec = Math.max(0, Math.floor((Date.now() - baseMs) / 1000));
-  const left = 60 - elapsedSec;
+  const left = 120 - elapsedSec;
   if (left > 0) {
     cBtn.classList.remove('hidden');
     cBtn.style.display = 'inline-flex';
@@ -1394,10 +1395,10 @@ async function confirmCustCancel() {
   try {
     if (activeOrder.created_at) {
       const elapsed = Math.floor((Date.now() - new Date(activeOrder.created_at).getTime()) / 1000);
-      if (elapsed > 60) {
+      if (elapsed > 120) {
         closeCustCancelModal();
         updateCancelCountdown();
-        showToast('⏳ 1-minute cancel time is over. Please call store.');
+        showToast('⏳ 2-minute cancel time is over. Please call store.');
         return;
       }
     }
@@ -1410,7 +1411,7 @@ async function confirmCustCancel() {
       if (!error && ok === false) {
         closeCustCancelModal();
         updateCancelCountdown();
-        showToast('⏳ 1-minute cancel time is over. Please call store.');
+        showToast('⏳ 2-minute cancel time is over. Please call store.');
         return;
       }
     }
@@ -1525,7 +1526,7 @@ function updateCancelCountdown() {
   }
   const createdMs = new Date(activeOrder.created_at).getTime();
   const elapsedSec = Math.floor((Date.now() - createdMs) / 1000);
-  const left = 60 - elapsedSec;
+  const left = 120 - elapsedSec;
   if (left > 0) {
     cBtn.classList.remove('hidden');
     cBtn.textContent = '✕ Cancel (' + left + 's)';
@@ -1556,7 +1557,7 @@ async function confirmCustCancel() {
       if (ok === false) {
         closeCustCancelModal();
         updateCancelCountdown();
-        showToast('⏳ 1-minute cancel time is over. Please call store.');
+        showToast('⏳ 2-minute cancel time is over. Please call store.');
         return;
       }
     }
@@ -2336,7 +2337,7 @@ function updateCancelCountdown() {
   }
   const createdMs = new Date(activeOrder.created_at).getTime();
   const elapsedSec = Math.floor((Date.now() - createdMs) / 1000);
-  const left = 60 - elapsedSec;
+  const left = 120 - elapsedSec;
   if (left > 0) {
     cBtn.classList.remove('hidden');
     cBtn.textContent = '✕ Cancel (' + left + 's)';
@@ -2367,7 +2368,7 @@ async function confirmCustCancel() {
       if (ok === false) {
         closeCustCancelModal();
         updateCancelCountdown();
-        showToast('⏳ 1-minute cancel time is over. Please call store.');
+        showToast('⏳ 2-minute cancel time is over. Please call store.');
         return;
       }
     }
