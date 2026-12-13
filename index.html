@@ -203,7 +203,7 @@
     </section>
 
     <main class="wrap">
-      <div id="activeOrderBanner" class="panel hidden" style="border-color:var(--gold)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><div id="activeOrderBadge" style="font-size:11px;color:var(--gold);font-weight:800">ACTIVE HOME DELIVERY ORDER</div><div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div></div><div style="display:flex;gap:6px"><button type="button" id="custCancelTriggerBtn" class="btn btn-danger btn-sm" onclick="askCancelCustomerOrder()">✕ Cancel Order</button><button type="button" id="custDismissBtn" class="btn btn-ghost btn-sm hidden" onclick="clearSavedOrder()">Hide</button></div></div><div id="orderTrackerBox" class="trk-wrap"><div class="trk-steps"><div id="trkS1" class="trk-step done">1. Order Sent ✓</div><div id="trkS2" class="trk-step active">2. Verifying...</div><div id="trkS3" class="trk-step">3. Delivery</div></div><div class="trk-bar"><div id="trkFill" class="trk-fill" style="width:35%"></div></div></div></div>
+      <div id="activeOrderBanner" class="panel hidden" style="border-color:var(--gold)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><div id="activeOrderBadge" style="font-size:11px;color:var(--gold);font-weight:800">ACTIVE HOME DELIVERY ORDER</div><div id="activeOrderText" style="font-weight:800;font-size:15px;margin-top:2px"></div></div><div style="display:flex;gap:6px"><button type="button" id="custCancelTriggerBtn" class="btn btn-danger btn-sm" onclick="askCancelCustomerOrder()">✕ Cancel Order</button><button type="button" id="custDismissBtn" class="btn btn-ghost btn-sm" style="border-color:var(--gold);color:var(--gold)" onclick="clearSavedOrder()">✕ Clear</button></div></div><div id="orderTrackerBox" class="trk-wrap"><div class="trk-steps"><div id="trkS1" class="trk-step done">1. Order Sent ✓</div><div id="trkS2" class="trk-step active">2. Verifying...</div><div id="trkS3" class="trk-step">3. Delivery</div></div><div class="trk-bar"><div id="trkFill" class="trk-fill" style="width:35%"></div></div></div></div>
 
       <div class="filter-row">
         <input id="searchInput" class="search-input" type="text" placeholder="Search 1,000+ store items..." oninput="resetAndRender()" />
@@ -637,7 +637,14 @@ async function initStore() {
     const saved = localStorage.getItem('mps_active_order');
     if (saved) {
       activeOrder = JSON.parse(saved);
-      renderActiveBanner();
+      
+if (activeOrder) {
+  const pm = Number(activeOrder.placed_at_ms) || 0;
+  if (!pm || Number(activeOrder.order_no) === 777 || (String(activeOrder.status || 'NEW').toUpperCase() === 'NEW' && (Date.now() - pm) > 300000)) {
+    clearSavedOrder();
+  }
+}
+renderActiveBanner();
     updateCancelCountdown();
     }
   } catch (e) {}
