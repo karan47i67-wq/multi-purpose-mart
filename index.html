@@ -2045,6 +2045,37 @@ function renderMgrInventory() {
 
   box.append(p1, p2, p3);
   filterInvList();
+
+  const invListEl = document.getElementById('mgrInvList');
+  if (invListEl && !document.getElementById('mgrAzControls')) {
+    const qVal = (document.getElementById('mgrInvSearch')?.value || '').trim().toLowerCase();
+    const totalFiltered = allProducts.filter((p) => !qVal || String(p.name || '').toLowerCase().includes(qVal)).length;
+    const shownNow = Math.min(mgrInvLimit, totalFiltered);
+
+    const ctrl = el('div');
+    ctrl.id = 'mgrAzControls';
+    ctrl.style.cssText = 'margin-top:12px;padding-top:10px;border-top:1px solid var(--border);text-align:center';
+
+    const info = el('div', '', 'Showing ' + shownNow + ' of ' + totalFiltered + ' items (A–Z)');
+    info.style.cssText = 'font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:700';
+    ctrl.appendChild(info);
+
+    if (shownNow < totalFiltered) {
+      const row = el('div');
+      row.style.cssText = 'display:flex;gap:8px';
+      const bMore = el('button', 'btn btn-ghost btn-sm w-full', 'Load More (+200) ↓');
+      bMore.type = 'button';
+      bMore.onclick = () => { mgrInvLimit += 200; renderMgrInventory(); };
+
+      const bAll = el('button', 'btn btn-gold btn-sm w-full', 'Show All (' + totalFiltered + ') A–Z');
+      bAll.type = 'button';
+      bAll.onclick = () => { mgrInvLimit = totalFiltered + 5000; renderMgrInventory(); };
+
+      row.append(bMore, bAll);
+      ctrl.appendChild(row);
+    }
+    invListEl.appendChild(ctrl);
+  }
 }
 
 async function addSingleProduct() {
