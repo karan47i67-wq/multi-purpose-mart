@@ -405,6 +405,7 @@ let activeOrder = null;
 let managerPin = '';
 let mgrOrders = [];
 let mgrInvLimit = 300;
+let mgrInvSearchText = '';
 let posCart = {};
 let knownOrderIds = new Set();
 let ordersPrimed = false;
@@ -1762,9 +1763,7 @@ async function refreshManagerData(silent) {
 
     if (typeof renderMgrOrders === 'function') renderMgrOrders();
     if (typeof renderMgrPos === 'function') renderMgrPos();
-    const invBox = document.getElementById('mgrTabInv');
-    const isTypingInInv = silent && invBox && invBox.contains(document.activeElement);
-    if (!isTypingInInv && typeof renderMgrInventory === 'function') renderMgrInventory();
+    if (!silent && typeof renderMgrInventory === 'function') renderMgrInventory();
     if (typeof renderMgrHistory === 'function') renderMgrHistory();
     if (typeof renderMgrSettings === 'function') renderMgrSettings();
   } catch (err) {
@@ -1983,6 +1982,8 @@ function compressImageToBase64(file) {
 }
 
 function renderMgrInventory() {
+  const curSearchEl = document.querySelector('#mgrTabInv input');
+  if (curSearchEl && curSearchEl.value) mgrInvSearchText = curSearchEl.value;
   const prevInvInp = document.querySelector('#mgrTabInv input[placeholder*="Search"]');
   const preservedInvQuery = prevInvInp ? prevInvInp.value : '';
   const box = document.getElementById('tab-inventory');
@@ -2052,7 +2053,7 @@ function renderMgrInventory() {
 
   const invListEl = document.getElementById('mgrInvList') || document.getElementById('invList') || document.querySelector('#mgrTabInv .inv-list, #mgrTabInv > div:last-child');
   if (invListEl && !document.getElementById('mgrAzControls')) {
-    const qVal = (document.getElementById('mgrInvSearch')?.value || '').trim().toLowerCase();
+    const qVal = String(mgrInvSearchText || '').trim().toLowerCase();
     const totalFiltered = allProducts.filter((p) => !qVal || String(p.name || '').toLowerCase().includes(qVal)).length;
     const shownNow = Math.min(mgrInvLimit, totalFiltered);
 
@@ -2079,6 +2080,16 @@ function renderMgrInventory() {
       ctrl.appendChild(row);
     }
     invListEl.appendChild(ctrl);
+  }
+  const invInpNow = document.querySelector('#mgrTabInv input[type="text"], #mgrTabInv input:not([type])');
+  if (invInpNow) {
+    if (invInpNow.value !== mgrInvSearchText) invInpNow.value = mgrInvSearchText;
+    if (!invInpNow.dataset.boundPersist) {
+      invInpNow.dataset.boundPersist = '1';
+      invInpNow.addEventListener('input', (ev) => {
+        mgrInvSearchText = ev.target.value;
+      });
+    }
   }
   const newInvInp = document.querySelector('#mgrTabInv input[placeholder*="Search"]');
   if (newInvInp && preservedInvQuery && newInvInp.value !== preservedInvQuery) {
