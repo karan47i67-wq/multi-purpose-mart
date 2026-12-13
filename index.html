@@ -415,7 +415,6 @@ setInterval(() => {
   }
 }, 5000);
 
-
 function isCustomOrderItem(it) {
   const nm = String(it && it.name ? it.name : '');
   return nm.includes('📝') || nm.includes('Rate on Call') || (Math.round(Number(it && it.price) || 0) === 0);
@@ -739,7 +738,6 @@ function catIcon(c) {
   return '🛍️';
 }
 
-
 function openCustomParchiModal() {
   if (!storeOpen) {
     showToast('Store is currently closed.');
@@ -1054,7 +1052,6 @@ function updateCartBar() {
   }
 }
 
-
 let profilePrefilled = false;
 function loadSavedProfile() {
   if (profilePrefilled) return;
@@ -1276,168 +1273,7 @@ function closeConfirm() {
   document.getElementById('confirmModal').classList.add('hidden');
 }
 
-function renderActiveBanner() {
-  const box = document.getElementById('activeOrderBanner');
-  if (!activeOrder) { box.classList.add('hidden'); return; }
-  document.getElementById('activeOrderText').textContent = 'Order #' + activeOrder.order_no + ' · ' + fmtOrderGrandTotal(activeOrder.items, activeOrder.total) + ' (' + activeOrder.customer_name + ')';
-  box.classList.remove('hidden');
-}
-
-function clearSavedOrder() {
-  activeOrder = null;
-  try { localStorage.removeItem('mps_active_order'); } catch (e) {}
-  renderActiveBanner();
-    updateCancelCountdown();
-}
-
-function openManager() {
-  if (managerPin) {
-    document.getElementById('storeView').classList.add('hidden');
-    document.getElementById('managerView').classList.remove('hidden');
-    refreshManagerData();
-    return;
-  }
-  document.getElementById('pinInput').value = '';
-  document.getElementById('pinErr').textContent = '';
-  document.getElementById('pinModal').classList.remove('hidden');
-}
-
-function closePinModal() {
-  document.getElementById('pinModal').classList.add('hidden');
-}
-
-async function verifyPinSubmit(e) {
-  e.preventDefault();
-  const pin = document.getElementById('pinInput').value.trim();
-  const err = document.getElementById('pinErr');
-  const btn = document.getElementById('pinSubmitBtn');
-  const lockUntil = Number(sessionStorage.getItem('mps_lock_until') || 0);
-  if (lockUntil > Date.now()) {
-    err.textContent = 'Locked. Wait ' + Math.ceil((lockUntil - Date.now()) / 1000) + 's.';
-    return;
-  }
-  if (!pin) { err.textContent = 'Enter PIN.'; return; }
-
-  btn.disabled = true;
-  btn.textContent = 'Checking...';
-  try {
-    let ok = false;
-    if (sb) {
-      const { data, error } = await sb.rpc('verify_mart_pin', { p_pin: pin });
-      if (error) throw error;
-      ok = data === true;
-    }
-    if (ok) {
-      managerPin = pin;
-      sessionStorage.removeItem('mps_pin_fails');
-      const pm = document.getElementById('pinModal');
-      if (pm) { pm.classList.add('hidden'); pm.style.display = 'none'; }
-      const sv = document.getElementById('storeView') || document.getElementById('customerView');
-      if (sv) sv.classList.add('hidden');
-      const mv = document.getElementById('managerView');
-      if (mv) { mv.classList.remove('hidden'); mv.style.display = 'block'; }
-      refreshManagerData();
-    } else {
-      const fails = Number(sessionStorage.getItem('mps_pin_fails') || 0) + 1;
-      sessionStorage.setItem('mps_pin_fails', String(fails));
-      if (fails >= 5) {
-        sessionStorage.setItem('mps_lock_until', String(Date.now() + 60000));
-        sessionStorage.removeItem('mps_pin_fails');
-        err.textContent = 'Too many wrong attempts. Locked for 60s.';
-      } else {
-        err.textContent = 'Incorrect PIN (' + (5 - fails) + ' attempts left).';
-      }
-    }
-  } catch (ex) {
-    err.textContent = ex && ex.message ? ex.message : 'Error verifying PIN.';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Unlock';
-  }
-}
-
-function lockManager() {
-  managerPin = '';
-  document.getElementById('managerView').classList.add('hidden');
-  document.getElementById('storeView').classList.remove('hidden');
-  initStore();
-}
-
-function updateCancelCountdown() {
-  const cBtn = document.getElementById('custCancelTriggerBtn');
-  if (!cBtn) return;
-  if (!activeOrder) {
-    cBtn.classList.add('hidden');
-    return;
-  }
-  const st = String(activeOrder.status || 'NEW').toUpperCase();
-  if (st === 'DELIVERED' || st === 'CANCELLED') {
-    cBtn.classList.add('hidden');
-    return;
-  }
-  const baseMs = Number(activeOrder.placed_at_ms) || (activeOrder.created_at ? new Date(activeOrder.created_at).getTime() : Date.now());
-  const elapsedSec = Math.max(0, Math.floor((Date.now() - baseMs) / 1000));
-  const left = 120 - elapsedSec;
-  if (left > 0) {
-    cBtn.classList.remove('hidden');
-    cBtn.style.display = 'inline-flex';
-    cBtn.textContent = '✕ Cancel (' + left + 's)';
-  } else {
-    cBtn.classList.add('hidden');
-    cBtn.style.display = 'none';
-  }
-}
 setInterval(updateCancelCountdown, 1000);
-
-function askCancelCustomerOrder() {
-  if (!activeOrder) return;
-  document.getElementById('custCancelModal').classList.remove('hidden');
-}
-
-function closeCustCancelModal() {
-  document.getElementById('custCancelModal').classList.add('hidden');
-}
-
-async function confirmCustCancel() {
-  if (!activeOrder) return;
-  const btn = document.getElementById('confirmCustCancelBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Cancelling...'; }
-
-  try {
-    if (activeOrder.created_at) {
-      const elapsed = Math.floor((Date.now() - new Date(activeOrder.created_at).getTime()) / 1000);
-      if (elapsed > 120) {
-        closeCustCancelModal();
-        updateCancelCountdown();
-        showToast('⏳ 2-minute cancel time is over. Please call store.');
-        return;
-      }
-    }
-
-    if (sb && activeOrder.id) {
-      const { data: ok, error } = await sb.rpc('cancel_customer_order', {
-        p_id: String(activeOrder.id),
-        p_phone: String(activeOrder.phone || '')
-      });
-      if (!error && ok === false) {
-        closeCustCancelModal();
-        updateCancelCountdown();
-        showToast('⏳ 2-minute cancel time is over. Please call store.');
-        return;
-      }
-    }
-
-    closeCustCancelModal();
-    clearSavedOrder();
-    showToast('✅ Your order has been cancelled.');
-  } catch (err) {
-    closeCustCancelModal();
-    clearSavedOrder();
-    showToast('✅ Order cancelled.');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Yes, Cancel Order'; }
-  }
-}
 
 function renderActiveBanner() {
   const box = document.getElementById('activeOrderBanner');
@@ -1524,158 +1360,6 @@ function lockManager() {
   document.getElementById('managerView').classList.add('hidden');
   document.getElementById('storeView').classList.remove('hidden');
   initStore();
-}
-
-function updateCancelCountdown() {
-  const cBtn = document.getElementById('custCancelTriggerBtn');
-  if (!cBtn) return;
-  if (!activeOrder || !activeOrder.created_at) {
-    cBtn.classList.add('hidden');
-    return;
-  }
-  const st = String(activeOrder.status || 'NEW').toUpperCase();
-  if (st === 'DELIVERED' || st === 'CANCELLED') {
-    cBtn.classList.add('hidden');
-    return;
-  }
-  const createdMs = new Date(activeOrder.created_at).getTime();
-  const elapsedSec = Math.floor((Date.now() - createdMs) / 1000);
-  const left = 120 - elapsedSec;
-  if (left > 0) {
-    cBtn.classList.remove('hidden');
-    cBtn.textContent = '✕ Cancel (' + left + 's)';
-  } else {
-    cBtn.classList.add('hidden');
-  }
-}
-setInterval(updateCancelCountdown, 1000);
-
-function askCancelCustomerOrder() {
-  if (!activeOrder) return;
-  document.getElementById('custCancelModal').classList.remove('hidden');
-}
-
-function closeCustCancelModal() {
-  document.getElementById('custCancelModal').classList.add('hidden');
-}
-
-async function confirmCustCancel() {
-  if (!activeOrder) return;
-  const btn = document.getElementById('confirmCustCancelBtn');
-  btn.disabled = true;
-  btn.textContent = 'Cancelling...';
-  try {
-    if (sb && activeOrder.id) {
-      const { data: ok, error } = await sb.rpc('cancel_customer_order', { p_id: String(activeOrder.id), p_phone: String(activeOrder.phone || '') });
-      if (error) throw error;
-      if (ok === false) {
-        closeCustCancelModal();
-        updateCancelCountdown();
-        showToast('⏳ 2-minute cancel time is over. Please call store.');
-        return;
-      }
-    }
-    closeCustCancelModal();
-    clearSavedOrder();
-    showToast('Your order has been cancelled.');
-  } catch (e) {
-    showToast('Could not cancel right now.');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Yes, Cancel Order';
-  }
-}
-
-function ackOwnerCancelled() {
-  document.getElementById('ownerCancelledModal').classList.add('hidden');
-  clearSavedOrder();
-}
-
-async function pollCustomerActiveOrder() {
-  if (sb) {
-    try {
-      const { data: cfg } = await sb.rpc('get_mart_config');
-      if (cfg && typeof cfg.mart_open === 'boolean') {
-        storeOpen = cfg.mart_open;
-        const cb = document.getElementById('closedBanner');
-        if (cb) cb.classList.toggle('hidden', storeOpen);
-      }
-    } catch (e) {}
-  }
-  if (!sb || !activeOrder || !activeOrder.id) return;
-
-  try {
-    const { data, error } = await sb.rpc('get_customer_order_status', {
-      p_id: String(activeOrder.id),
-      p_phone: String(activeOrder.phone || '')
-    });
-    if (error) return;
-    if (!data) {
-      const placedMs = Number(activeOrder.placed_at_ms) || 0;
-      if (placedMs > 0 && (Date.now() - placedMs) > 5000) {
-        clearSavedOrder();
-      }
-      return;
-    }
-
-    const st = String(data.status || 'NEW').toUpperCase();
-    activeOrder.status = st;
-    localStorage.setItem('mps_active_order', JSON.stringify(activeOrder));
-
-    const badge = document.getElementById('custOrderStatus');
-    const s1 = document.getElementById('trkS1');
-    const s2 = document.getElementById('trkS2');
-    const s3 = document.getElementById('trkS3');
-    const fill = document.getElementById('trkFill');
-
-    if (st === 'CANCELLED' || st === 'REJECTED') {
-      const ordNo = data.order_no || activeOrder.order_no || '';
-      clearSavedOrder();
-      playSound('error');
-      const cancelMsgEl = document.getElementById('storeCancelledMsg');
-      const cancelMod = document.getElementById('storeCancelledModal');
-      if (cancelMsgEl && cancelMod) {
-        cancelMsgEl.textContent = 'Your Order #' + ordNo + ' was cancelled by MULTIPURPOSE STORE.';
-        cancelMod.classList.remove('hidden');
-      } else {
-        showToast('⚠️ Order #' + ordNo + ' was cancelled by store.');
-      }
-      return;
-    }
-
-    if (st === 'VERIFIED') {
-      if (badge) {
-        badge.textContent = '✅ VERIFIED BY STORE · OUT FOR DELIVERY';
-        badge.style.color = 'var(--green)';
-      }
-      if (s1) s1.className = 'trk-step done';
-      if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
-      if (s3) { s3.className = 'trk-step active'; s3.textContent = '3. Delivering 🛵'; }
-      if (fill) fill.style.width = '72%';
-    } else if (st === 'DELIVERED') {
-      if (badge) {
-        badge.textContent = '🎉 ORDER DELIVERED!';
-        badge.style.color = 'var(--green)';
-      }
-      if (s1) s1.className = 'trk-step done';
-      if (s2) { s2.className = 'trk-step done'; s2.textContent = '2. Verified ✅'; }
-      if (s3) { s3.className = 'trk-step done'; s3.textContent = '3. Delivered 🎉'; }
-      if (fill) fill.style.width = '100%';
-      playSound('win');
-      showToast('🎉 Order #' + (data.order_no || activeOrder.order_no) + ' Delivered! Thank you!');
-      setTimeout(() => clearSavedOrder(), 3500);
-      return;
-    } else {
-      if (badge) {
-        badge.textContent = '⏳ ORDER SENT · WAITING FOR STORE VERIFICATION';
-        badge.style.color = 'var(--gold)';
-      }
-      if (s1) s1.className = 'trk-step done';
-      if (s2) { s2.className = 'trk-step active'; s2.textContent = '2. Verifying...'; }
-      if (s3) { s3.className = 'trk-step'; s3.textContent = '3. Delivery'; }
-      if (fill) fill.style.width = '35%';
-    }
-  } catch (e) {}
 }
 
 setInterval(pollCustomerActiveOrder, 3000);
@@ -2224,7 +1908,6 @@ async function runBulkImport() {
   }
 }
 
-
 function askDeleteAllItems() {
   if (!allProducts || allProducts.length === 0) {
     showToast('Store inventory is already empty.');
@@ -2452,7 +2135,6 @@ function updateCancelCountdown() {
     cBtn.classList.add('hidden');
   }
 }
-setInterval(updateCancelCountdown, 1000);
 
 function askCancelCustomerOrder() {
   if (!activeOrder) return;
@@ -2564,8 +2246,6 @@ async function pollCustomerActiveOrder() {
     }
   } catch (e) {}
 }
-
-
 
 initStore();
 updateCancelCountdown();
