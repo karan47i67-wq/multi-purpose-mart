@@ -1300,7 +1300,7 @@ function openManager() {
   document.getElementById('pinModal').classList.remove('hidden');
 }
 
-function closePinModal() { if (window.location.pathname.includes('staff')) return;
+function closePinModal() { if (window.location.pathname.includes('staff')) { document.getElementById('pinInput').value = ''; return; }
   document.getElementById('pinModal').classList.add('hidden');
 }
 
@@ -1460,7 +1460,7 @@ function openManager() {
   document.getElementById('pinModal').classList.remove('hidden');
 }
 
-function closePinModal() { if (window.location.pathname.includes('staff')) return;
+function closePinModal() { if (window.location.pathname.includes('staff')) { document.getElementById('pinInput').value = ''; return; }
   document.getElementById('pinModal').classList.add('hidden');
 }
 
@@ -2469,11 +2469,6 @@ async function pollCustomerActiveOrder() {
 initStore();
 updateCancelCountdown();
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
-
-window.addEventListener('DOMContentLoaded', () => {
-  if (typeof openManager === 'function') openManager();
-});
-if (typeof openManager === 'function') { setTimeout(openManager, 50); }
 </script>
 </body>
 </html>
