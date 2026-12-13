@@ -1762,7 +1762,9 @@ async function refreshManagerData(silent) {
     if (itemsEl) itemsEl.textContent = String(allProducts.length);
 
     if (typeof renderMgrOrders === 'function') renderMgrOrders();
-    if (typeof renderMgrPos === 'function') renderMgrPos();
+    const posBox = document.getElementById('mgrTabPos');
+    const isTypingInPos = silent && posBox && posBox.contains(document.activeElement);
+    if (!isTypingInPos && typeof renderMgrPos === 'function') renderMgrPos();
     if (!silent && typeof renderMgrInventory === 'function') renderMgrInventory();
     if (typeof renderMgrHistory === 'function') renderMgrHistory();
     if (typeof renderMgrSettings === 'function') renderMgrSettings();
