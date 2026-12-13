@@ -408,7 +408,7 @@ let posCart = {};
 let knownOrderIds = new Set();
 let ordersPrimed = false;
 setInterval(() => {
-  if (managerPin && !document.getElementById('managerView').classList.contains('hidden')) {
+  if (managerPin) {
     refreshManagerData(true);
   }
 }, 5000);
@@ -1695,36 +1695,59 @@ function switchMgrTab(tab) {
   renderActiveManagerTab(tab);
 }
 
-async function refreshManagerData() {
+async function refreshManagerData(silent) {
   if (!sb || !managerPin) return;
   try {
-    const { data: prods } = await sb.from('products').select('*').order('name', { ascending: true }).range(0, 2999);
-    if (Array.isArray(prods)) allProducts = prods;
-    const { data: ords } = await sb.rpc('mart_get_orders', { p_pin: managerPin });
-    if (Array.isArray(ords)) mgrOrders = ords;
-  } catch (e) {
-    showToast('Sync warning');
-  }
-  const today = todayISTDate();
-  const todaySum = mgrOrders
-    .filter((o) => o.order_date === today && (String(o.status || '').toUpperCase() === 'VERIFIED' || String(o.status || '').toUpperCase() === 'DELIVERED'))
-    .reduce((s, o) => s + Math.round(Number(o.total) || 0), 0);
-  document.getElementById('mgrTodaySale').textContent = '₹' + todaySum;
-  document.getElementById('mgrTotalItems').textContent = String(allProducts.length);
+    const [ordRes, prodRes] = await Promise.all([
+      sb.rpc('mart_get_orders', { p_pin: managerPin }),
+      sb.from('products').select('*').order('name', { ascending: true })
+    ]);
 
-  const activeTabEl = document.querySelector('#managerView .tab.active');
-  const curTab = activeTabEl ? activeTabEl.dataset.tab : 'orders';
-  if (!silent || curTab === 'orders') {
-    renderActiveManagerTab(curTab);
-  }
-}
+    if (ordRes.error) {
+      if (!silent) showToast('Orders Sync Error: ' + ordRes.error.message);
+    } else {
+      let raw = ordRes.data;
+      if (typeof raw === 'string') {
+        try { raw = JSON.parse(raw); } catch (e) { raw = []; }
+      }
+      mgrOrders = Array.isArray(raw) ? raw : [];
+    }
 
-function renderActiveManagerTab(tab) {
-  if (tab === 'orders') renderMgrOrders();
-  if (tab === 'pos') renderMgrPOS();
-  if (tab === 'inventory') renderMgrInventory();
-  if (tab === 'history') renderMgrHistory();
-  if (tab === 'settings') renderMgrSettings();
+    if (!prodRes.error && Array.isArray(prodRes.data)) {
+      allProducts = prodRes.data;
+    }
+
+    mgrOrders.forEach((o) => {
+      if (!o || !o.id) return;
+      const st = String(o.status || 'NEW').toUpperCase();
+      if (st === 'NEW' && !knownOrderIds.has(String(o.id))) {
+        if (ordersPrimed) {
+          if (typeof playSound === 'function') playSound('win');
+          showToast('🔔 New Order #' + o.order_no + ' from ' + (o.customer_name || 'Customer') + '!');
+        }
+      }
+      knownOrderIds.add(String(o.id));
+    });
+    ordersPrimed = true;
+
+    const today = todayISTDate();
+    const todaySum = mgrOrders
+      .filter((o) => String(o.order_date || '').startsWith(today) && ['VERIFIED', 'DELIVERED'].includes(String(o.status || '').toUpperCase()))
+      .reduce((sum, o) => sum + Math.round(Number(o.total) || 0), 0);
+
+    const saleEl = document.getElementById('mgrTodaySale');
+    if (saleEl) saleEl.textContent = '₹' + todaySum;
+    const itemsEl = document.getElementById('mgrTotalItems');
+    if (itemsEl) itemsEl.textContent = String(allProducts.length);
+
+    if (typeof renderMgrOrders === 'function') renderMgrOrders();
+    if (typeof renderMgrPos === 'function') renderMgrPos();
+    if (typeof renderMgrInventory === 'function') renderMgrInventory();
+    if (typeof renderMgrHistory === 'function') renderMgrHistory();
+    if (typeof renderMgrSettings === 'function') renderMgrSettings();
+  } catch (err) {
+    if (!silent) showToast('Refresh failed: ' + (err && err.message ? err.message : 'Network error'));
+  }
 }
 
 function renderMgrOrders() {
