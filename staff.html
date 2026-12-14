@@ -1183,6 +1183,27 @@ function editFromReview() {
 }
 
 async function finalConfirmOrder() {
+  const _phInp = document.getElementById('custPhone') || document.getElementById('orderPhone') || document.querySelector('#checkoutModal input[type="tel"], #cartModal input[type="tel"]');
+  const _nmInp = document.getElementById('custName') || document.getElementById('orderName') || document.querySelector('#checkoutModal input[type="text"], #cartModal input[type="text"]');
+  const _adInp = document.getElementById('custAddr') || document.getElementById('orderAddr') || document.querySelector('#checkoutModal textarea, #cartModal textarea');
+  const _phVal = _phInp ? _phInp.value.replace(/\D/g, '') : '';
+  const _nmVal = _nmInp ? _nmInp.value.trim() : '';
+  const _adVal = _adInp ? _adInp.value.trim() : '';
+  const _fakeSet = new Set(['9876543210','9988776655','6789012345','9123456789','9000000000','8000000000','7000000000','6000000000']);
+  if (_phInp && (!/^[6-9]\d{9}$/.test(_phVal) || /^(\d)\1{9}$/.test(_phVal) || _fakeSet.has(_phVal))) {
+    showToast('⚠️ Enter a real, valid 10-digit Indian mobile number!');
+    _phInp.focus();
+    return;
+  }
+  if (!window._martCartConfirmed) {
+    showMartFinalConfirmModal({ name: _nmVal || 'Customer', phone: _phVal, addr: _adVal || 'Store Delivery' }, () => {
+      window._martCartConfirmed = true;
+      try { finalConfirmOrder(); } finally { setTimeout(() => { window._martCartConfirmed = false; }, 1500); }
+    });
+    return;
+  }
+  window._martCartConfirmed = false;
+
   if (!pendingDraft) return;
   if (!storeOpen) {
     document.getElementById('reviewModal').classList.add('hidden');
@@ -1673,9 +1694,49 @@ function compressImageToBase64(file) {
 
 posCart = {};
 let posSearchText = '';
+let posCatFilter = 'All';
 let posCustNameVal = '';
 let posCustPhoneVal = '';
 let posPayModeVal = 'CASH';
+
+
+function showMartFinalConfirmModal(info, onConfirm) {
+  let m = document.getElementById('martFinalConfirmModal');
+  if (m) m.remove();
+  m = el('div', 'modal-bg');
+  m.id = 'martFinalConfirmModal';
+  m.style.zIndex = '9999';
+  const box = el('div', 'modal');
+  box.style.maxWidth = '360px';
+
+  const h = el('h3', '', 'Confirm Your Order?');
+  h.style.cssText = 'margin:0 0 6px;color:var(--gold)';
+  const p = el('p', '', 'Please verify your details before sending order to store:');
+  p.style.cssText = 'margin:0 0 10px;font-size:12px;color:var(--muted)';
+
+  const card = el('div');
+  card.style.cssText = 'background:#14100A;border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13px;line-height:1.6;margin-bottom:12px';
+  card.append(
+    el('div', '', 'Name: ' + info.name),
+    el('div', '', 'Mobile: ' + info.phone),
+    el('div', '', 'Address: ' + info.addr)
+  );
+
+  const row = el('div');
+  row.style.cssText = 'display:flex;gap:8px';
+  const bEdit = el('button', 'btn btn-ghost w-full', '✕ Edit');
+  bEdit.type = 'button';
+  bEdit.onclick = () => m.remove();
+
+  const bYes = el('button', 'btn btn-gold w-full', '✓ Yes, Confirm Order');
+  bYes.type = 'button';
+  bYes.onclick = () => { m.remove(); onConfirm(); };
+
+  row.append(bEdit, bYes);
+  box.append(h, p, card, row);
+  m.appendChild(box);
+  document.body.appendChild(m);
+}
 
 function renderMgrPos() {
   const host = document.getElementById('tab-pos') || document.getElementById('mgrTabPos');
@@ -1733,7 +1794,18 @@ function renderMgrPos() {
   resList.id = 'posResultsList';
   resList.style.cssText = 'max-height:240px;overflow-y:auto;border-top:1px solid var(--border);padding-top:6px';
 
-  searchCard.append(h3, inp, custRow, resList);
+  const catBar = el('div');
+  catBar.style.cssText = 'display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin-bottom:4px';
+  const cats = ['All', ...Array.from(new Set(allProducts.map((p) => p.category).filter(Boolean)))];
+  cats.forEach((c) => {
+    const cb = el('button', posCatFilter === c ? 'btn btn-gold btn-sm' : 'btn btn-ghost btn-sm', c);
+    cb.type = 'button';
+    cb.style.cssText = 'white-space:nowrap;padding:4px 10px;font-size:11px;border-radius:999px';
+    cb.onclick = () => { posCatFilter = c; renderMgrPos(); };
+    catBar.appendChild(cb);
+  });
+
+  searchCard.append(h3, inp, catBar, custRow, resList);
 
   // 2. Current POS Bill Cart Card
   const billCard = el('div', 'panel');
@@ -1870,7 +1942,10 @@ function renderPosResultsList() {
   const box = document.getElementById('posResultsList');
   if (!box) return;
   const q = String(posSearchText || '').trim().toLowerCase();
-  const matches = allProducts.filter((p) => !q || String(p.name || '').toLowerCase().includes(q)).slice(0, 25);
+  const matches = allProducts
+    .filter((p) => (q || posCatFilter === 'All' ? true : p.category === posCatFilter))
+    .filter((p) => !q || String(p.name || '').toLowerCase().includes(q) || String(p.category || '').toLowerCase().includes(q))
+    .slice(0, 40);
   box.innerHTML = '';
 
   if (matches.length === 0) {
