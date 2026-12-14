@@ -2559,6 +2559,47 @@ async function pollCustomerActiveOrder() {
 initStore();
 updateCancelCountdown();
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
+
+
+(function initMartCustomerAutofill() {
+  const fields = [
+    ['custName', 'mart_saved_name'],
+    ['orderName', 'mart_saved_name'],
+    ['parchiName', 'mart_saved_name'],
+    ['custPhone', 'mart_saved_phone'],
+    ['orderPhone', 'mart_saved_phone'],
+    ['parchiPhone', 'mart_saved_phone'],
+    ['custAddr', 'mart_saved_addr'],
+    ['orderAddr', 'mart_saved_addr'],
+    ['parchiAddr', 'mart_saved_addr']
+  ];
+  function syncSavedFields() {
+    fields.forEach(([id, key]) => {
+      const elInp = document.getElementById(id);
+      if (!elInp) return;
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved && !elInp.value) elInp.value = saved;
+        if (!elInp.dataset.martBound) {
+          elInp.dataset.martBound = '1';
+          elInp.addEventListener('input', () => {
+            try { localStorage.setItem(key, elInp.value); } catch (_) {}
+          });
+          elInp.addEventListener('change', () => {
+            try { localStorage.setItem(key, elInp.value); } catch (_) {}
+          });
+        }
+      } catch (_) {}
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncSavedFields);
+  } else {
+    syncSavedFields();
+  }
+  setInterval(syncSavedFields, 1500);
+})();
+
 </script>
 </body>
 </html>
