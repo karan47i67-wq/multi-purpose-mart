@@ -1825,12 +1825,25 @@ function renderMgrPos() {
           p_total: grandTotal
         });
         if (error) throw error;
-        if (data && data.id) {
-          await sb.rpc('mart_update_order_status', {
+        const newId = data && (data.id || (Array.isArray(data) && data[0] && data[0].id));
+        if (newId) {
+          await sb.rpc('mart_update_order', {
             p_pin: managerPin,
-            p_id: String(data.id),
+            p_id: String(newId),
             p_status: 'VERIFIED'
           });
+        } else {
+          // Fallback: find latest order with matching order_no and mark VERIFIED
+          const { data: latest } = await sb.rpc('mart_get_orders', { p_pin: managerPin });
+          const list = typeof latest === 'string' ? JSON.parse(latest) : (latest || []);
+          const found = list.find((x) => Number(x.order_no) === Number(orderNo));
+          if (found && found.id) {
+            await sb.rpc('mart_update_order', {
+              p_pin: managerPin,
+              p_id: String(found.id),
+              p_status: 'VERIFIED'
+            });
+          }
         }
         posCart = {};
         if (typeof playSound === 'function') playSound('win');
