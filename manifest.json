@@ -1,0 +1,9 @@
+{
+  "name": "MULTIPURPOSE STORE",
+  "short_name": "Multipurpose",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0D0B08",
+  "theme_color": "#0D0B08",
+  "icons": [{ "src": "/icon.svg", "sizes": "512x512", "type": "image/svg+xml" }]
+}
