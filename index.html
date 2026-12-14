@@ -1451,9 +1451,7 @@ async function refreshManagerData(silent) {
     if (itemsEl) itemsEl.textContent = String(allProducts.length);
 
     if (typeof renderMgrOrders === 'function') renderMgrOrders();
-    const posBox = document.getElementById('mgrTabPos');
-    const isTypingInPos = silent && posBox && posBox.contains(document.activeElement);
-    if (!isTypingInPos && typeof renderMgrPos === 'function') renderMgrPos();
+    if (!silent && typeof renderMgrPos === 'function') renderMgrPos();
     if (!silent && typeof renderMgrInventory === 'function') renderMgrInventory();
     if (typeof renderMgrHistory === 'function') renderMgrHistory();
     if (typeof renderMgrSettings === 'function') renderMgrSettings();
@@ -1641,7 +1639,7 @@ async function submitPosBill() {
       p_customer_name: cust, p_phone: '9999999999', p_address: addr, p_items: items, p_total: total
     });
     if (data && data.id) {
-      await sb.rpc('mart_update_order', { p_pin: managerPin, p_id: data.id, p_status: 'DELIVERED' });
+      await sb.rpc('mart_update_order', { p_pin: managerPin, p_id: data.id, p_status: 'VERIFIED' });
     }
     posCart = {};
     showToast('Bill Created!');
@@ -1675,9 +1673,18 @@ function compressImageToBase64(file) {
 
 posCart = {};
 let posSearchText = '';
+let posCustNameVal = '';
+let posCustPhoneVal = '';
+let posPayModeVal = 'CASH';
 
 function renderMgrPos() {
   const host = document.getElementById('tab-pos') || document.getElementById('mgrTabPos');
+  const prevCn = document.getElementById('posCustName');
+  if (prevCn) posCustNameVal = prevCn.value;
+  const prevCp = document.getElementById('posCustPhone');
+  if (prevCp) posCustPhoneVal = prevCp.value;
+  const prevPm = document.getElementById('posPayMode');
+  if (prevPm) posPayModeVal = prevPm.value;
   if (!host) return;
 
   const prevInp = document.getElementById('posSearchInput');
@@ -1780,8 +1787,8 @@ function renderMgrPos() {
     // Optional Customer Name, Phone & Payment Method
     const metaRow = el('div');
     metaRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px';
-    const pCust = el('input', 'input'); pCust.id = 'posCustName'; pCust.placeholder = 'Customer Name (Optional)';
-    const pPhone = el('input', 'input'); pPhone.id = 'posCustPhone'; pPhone.type = 'tel'; pPhone.maxLength = 10; pPhone.placeholder = 'Mobile (Optional)';
+    const pCust = el('input', 'input'); pCust.id = 'posCustName'; pCust.placeholder = 'Customer Name (Optional)'; pCust.value = posCustNameVal; pCust.oninput = (e) => { posCustNameVal = e.target.value; };
+    const pPhone = el('input', 'input'); pPhone.id = 'posCustPhone'; pPhone.type = 'tel'; pPhone.maxLength = 10; pPhone.placeholder = 'Mobile (Optional)'; pPhone.value = posCustPhoneVal; pPhone.oninput = (e) => { posCustPhoneVal = e.target.value; };
     metaRow.append(pCust, pPhone);
 
     const paySel = el('select', 'input'); paySel.id = 'posPayMode'; paySel.style.marginBottom = '10px';
@@ -1822,7 +1829,7 @@ function renderMgrPos() {
           await sb.rpc('mart_update_order_status', {
             p_pin: managerPin,
             p_id: String(data.id),
-            p_status: 'DELIVERED'
+            p_status: 'VERIFIED'
           });
         }
         posCart = {};
