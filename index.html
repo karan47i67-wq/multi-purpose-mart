@@ -1677,7 +1677,7 @@ posCart = {};
 let posSearchText = '';
 
 function renderMgrPos() {
-  const host = document.getElementById('mgrTabPos') || document.querySelector('[data-tab-panel="pos"]');
+  const host = document.getElementById('tab-pos') || document.getElementById('mgrTabPos');
   if (!host) return;
 
   const prevInp = document.getElementById('posSearchInput');
