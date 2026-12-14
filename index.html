@@ -1672,6 +1672,215 @@ function compressImageToBase64(file) {
   });
 }
 
+
+posCart = {};
+let posSearchText = '';
+
+function renderMgrPos() {
+  const host = document.getElementById('mgrTabPos') || document.querySelector('[data-tab-panel="pos"]');
+  if (!host) return;
+
+  const prevInp = document.getElementById('posSearchInput');
+  if (prevInp) posSearchText = prevInp.value;
+
+  host.innerHTML = '';
+
+  const wrap = el('div');
+  wrap.style.cssText = 'display:grid;grid-template-columns:1fr;gap:12px';
+
+  // 1. Item Search + Custom Quick Entry Card
+  const searchCard = el('div', 'panel');
+  const h3 = el('h3', '', '⚡ Quick Counter Bill (POS)');
+  h3.style.cssText = 'margin:0 0 8px;color:var(--gold)';
+
+  const inp = el('input', 'input');
+  inp.id = 'posSearchInput';
+  inp.type = 'text';
+  inp.placeholder = 'Search store items to add to bill...';
+  inp.value = posSearchText;
+  inp.style.marginBottom = '8px';
+  inp.oninput = (e) => {
+    posSearchText = e.target.value;
+    renderPosResultsList();
+  };
+
+  // Quick Custom Item Row (Name + Price + Add)
+  const custRow = el('div');
+  custRow.style.cssText = 'display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap';
+  const cName = el('input', 'input'); cName.id = 'posCustomName'; cName.placeholder = 'Custom item name...'; cName.style.cssText = 'flex:2;min-width:130px';
+  const cPrice = el('input', 'input'); cPrice.id = 'posCustomPrice'; cPrice.type = 'number'; cPrice.placeholder = '₹ Price'; cPrice.style.cssText = 'flex:1;min-width:80px';
+  const cAddBtn = el('button', 'btn btn-ghost btn-sm', '+ Custom');
+  cAddBtn.type = 'button';
+  cAddBtn.onclick = () => {
+    const nm = cName.value.trim();
+    const pr = Math.round(Number(cPrice.value) || 0);
+    if (!nm || pr <= 0) { showToast('Enter custom item name and valid price.'); return; }
+    const cid = 'pos_c_' + Date.now();
+    posCart[cid] = { id: cid, name: nm, price: pr, qty: 1 };
+    cName.value = ''; cPrice.value = '';
+    renderMgrPos();
+  };
+  custRow.append(cName, cPrice, cAddBtn);
+
+  const resList = el('div');
+  resList.id = 'posResultsList';
+  resList.style.cssText = 'max-height:240px;overflow-y:auto;border-top:1px solid var(--border);padding-top:6px';
+
+  searchCard.append(h3, inp, custRow, resList);
+
+  // 2. Current POS Bill Cart Card
+  const billCard = el('div', 'panel');
+  const bh = el('h3', '', '🧾 Current Bill Items');
+  bh.style.cssText = 'margin:0 0 8px;color:var(--gold)';
+  billCard.appendChild(bh);
+
+  const entries = Object.values(posCart);
+  let grandTotal = 0;
+
+  if (entries.length === 0) {
+    const empty = el('div', '', 'No items added yet. Search above or add a custom item.');
+    empty.style.cssText = 'font-size:12px;color:var(--muted);padding:8px 0';
+    billCard.appendChild(empty);
+  } else {
+    entries.forEach((it) => {
+      const lineTot = Math.round(Number(it.price) || 0) * (Number(it.qty) || 1);
+      grandTotal += lineTot;
+      const row = el('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);gap:8px';
+
+      const info = el('div');
+      info.append(el('strong', '', it.name), el('div', '', '₹' + it.price + ' × ' + it.qty + ' = ₹' + lineTot));
+      info.lastChild.style.cssText = 'font-size:11px;color:var(--muted)';
+
+      const ctrls = el('div');
+      ctrls.style.cssText = 'display:flex;align-items:center;gap:6px';
+      const bMin = el('button', 'btn btn-ghost btn-sm', '−');
+      bMin.type = 'button';
+      bMin.onclick = () => {
+        if (posCart[it.id].qty > 1) posCart[it.id].qty -= 1;
+        else delete posCart[it.id];
+        renderMgrPos();
+      };
+      const bPlus = el('button', 'btn btn-ghost btn-sm', '+');
+      bPlus.type = 'button';
+      bPlus.onclick = () => {
+        posCart[it.id].qty += 1;
+        renderMgrPos();
+      };
+      ctrls.append(bMin, el('strong', '', String(it.qty)), bPlus);
+      row.append(info, ctrls);
+      billCard.appendChild(row);
+    });
+
+    const totRow = el('div');
+    totRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px 0;font-size:16px;font-weight:900;color:var(--gold)';
+    totRow.append(el('span', '', 'Grand Total'), el('span', '', '₹' + grandTotal));
+    billCard.appendChild(totRow);
+
+    // Optional Customer Name, Phone & Payment Method
+    const metaRow = el('div');
+    metaRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px';
+    const pCust = el('input', 'input'); pCust.id = 'posCustName'; pCust.placeholder = 'Customer Name (Optional)';
+    const pPhone = el('input', 'input'); pPhone.id = 'posCustPhone'; pPhone.type = 'tel'; pPhone.maxLength = 10; pPhone.placeholder = 'Mobile (Optional)';
+    metaRow.append(pCust, pPhone);
+
+    const paySel = el('select', 'input'); paySel.id = 'posPayMode'; paySel.style.marginBottom = '10px';
+    const opCash = el('option', '', 'CASH (Counter)'); opCash.value = 'CASH';
+    const opUpi = el('option', '', 'UPI (Counter QR)'); opUpi.value = 'UPI';
+    paySel.append(opCash, opUpi);
+
+    const actRow = el('div');
+    actRow.style.cssText = 'display:flex;gap:8px';
+    const bClear = el('button', 'btn btn-danger', 'Clear');
+    bClear.type = 'button';
+    bClear.onclick = () => { posCart = {}; renderMgrPos(); };
+
+    const bSave = el('button', 'btn btn-gold w-full', '✓ Complete & Save Bill (₹' + grandTotal + ')');
+    bSave.type = 'button';
+    bSave.onclick = async () => {
+      if (!sb || !managerPin) return;
+      const cNm = (document.getElementById('posCustName')?.value || '').trim() || 'Walk-in Customer';
+      const cPhRaw = (document.getElementById('posCustPhone')?.value || '').trim();
+      const cPh = /^[6-9][0-9]{9}$/.test(cPhRaw) ? cPhRaw : '9999999999';
+      const pay = document.getElementById('posPayMode')?.value || 'CASH';
+      const orderNo = Math.floor(100 + Math.random() * 899);
+
+      bSave.disabled = true;
+      bSave.textContent = 'Saving Bill...';
+      try {
+        const { data, error } = await sb.rpc('place_mart_order', {
+          p_order_no: orderNo,
+          p_customer_name: cNm,
+          p_phone: cPh,
+          p_address: 'Counter Quick Bill (POS)',
+          p_payment_method: pay,
+          p_items: entries,
+          p_total: grandTotal
+        });
+        if (error) throw error;
+        if (data && data.id) {
+          await sb.rpc('mart_update_order_status', {
+            p_pin: managerPin,
+            p_id: String(data.id),
+            p_status: 'DELIVERED'
+          });
+        }
+        posCart = {};
+        if (typeof playSound === 'function') playSound('win');
+        showToast('✅ POS Bill #' + orderNo + ' (₹' + grandTotal + ') Saved!');
+        await refreshManagerData(true);
+        renderMgrPos();
+      } catch (err) {
+        showToast('Bill Error: ' + (err && err.message ? err.message : 'Failed'));
+        bSave.disabled = false;
+        bSave.textContent = '✓ Complete & Save Bill (₹' + grandTotal + ')';
+      }
+    };
+
+    actRow.append(bClear, bSave);
+    billCard.append(metaRow, paySel, actRow);
+  }
+
+  wrap.append(searchCard, billCard);
+  host.appendChild(wrap);
+  renderPosResultsList();
+}
+
+function renderPosResultsList() {
+  const box = document.getElementById('posResultsList');
+  if (!box) return;
+  const q = String(posSearchText || '').trim().toLowerCase();
+  const matches = allProducts.filter((p) => !q || String(p.name || '').toLowerCase().includes(q)).slice(0, 25);
+  box.innerHTML = '';
+
+  if (matches.length === 0) {
+    const empty = el('div', '', 'No matching items found. Use "+ Custom" above to add any item.');
+    empty.style.cssText = 'font-size:12px;color:var(--muted);padding:6px 0';
+    box.appendChild(empty);
+    return;
+  }
+
+  matches.forEach((p) => {
+    const row = el('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:6px 4px;border-bottom:1px solid var(--border);gap:8px';
+    const left = el('div');
+    left.append(el('strong', '', p.name), el('span', '', ' · ₹' + Math.round(Number(p.price) || 0)));
+    left.firstChild.style.fontSize = '13px';
+    left.lastChild.style.cssText = 'font-size:12px;color:var(--gold);font-weight:700';
+
+    const btn = el('button', 'btn btn-gold btn-sm', '+ Add');
+    btn.type = 'button';
+    btn.onclick = () => {
+      const pid = String(p.id);
+      if (!posCart[pid]) posCart[pid] = { id: pid, name: p.name, price: Math.round(Number(p.price) || 0), qty: 0 };
+      posCart[pid].qty += 1;
+      renderMgrPos();
+    };
+    row.append(left, btn);
+    box.appendChild(row);
+  });
+}
+
 function renderMgrInventory() {
   const curSearchEl = document.querySelector('#mgrTabInv input');
   if (curSearchEl && curSearchEl.value) mgrInvSearchText = curSearchEl.value;
