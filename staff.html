@@ -1404,6 +1404,7 @@ function switchMgrTab(tab) {
   ['orders', 'pos', 'inventory', 'history', 'settings'].forEach((t) => {
     document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
   });
+  if (tab === 'pos' && typeof renderMgrPos === 'function') renderMgrPos();
   renderActiveManagerTab(tab);
 }
 
@@ -1558,117 +1559,6 @@ async function updateMgrOrder(id, status) {
   }
 }
 
-function renderMgrPOS() {
-  const box = document.getElementById('tab-pos');
-  box.innerHTML = '';
-  const p1 = el('div', 'panel');
-  const h = el('h3', '', '🧾 Quick Counter / Phone Bill (POS)');
-  h.style.cssText = 'margin:0 0 8px;color:var(--gold)';
-  const inp = el('input', 'input');
-  inp.id = 'posSearch';
-  inp.placeholder = 'Search store item...';
-  inp.style.marginBottom = '8px';
-  inp.oninput = filterPosItems;
-  const grid = el('div');
-  grid.id = 'posGrid';
-  grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:6px;max-height:220px;overflow-y:auto';
-  p1.append(h, inp, grid);
-
-  const p2 = el('div', 'panel');
-  const h2 = el('h4', '', 'Bill Items');
-  h2.style.margin = '0 0 8px';
-  const cl = el('div');
-  cl.id = 'posCartList';
-
-  const f1 = el('div', 'field');
-  f1.style.marginTop = '8px';
-  const ic = el('input', 'input');
-  ic.id = 'posCust';
-  ic.value = 'Walk-in Customer';
-  f1.append(el('label', '', 'Customer Name / Phone'), ic);
-
-  const f2 = el('div', 'field');
-  const ia = el('input', 'input');
-  ia.id = 'posAddr';
-  ia.value = 'Counter Pickup';
-  f2.append(el('label', '', 'Address / Counter'), ia);
-
-  const sub = el('button', 'btn btn-gold w-full', '✓ Generate Bill');
-  sub.type = 'button';
-  sub.onclick = submitPosBill;
-
-  p2.append(h2, cl, f1, f2, sub);
-  box.append(p1, p2);
-  filterPosItems();
-  renderPosCart();
-}
-
-function filterPosItems() {
-  const q = (document.getElementById('posSearch') ? document.getElementById('posSearch').value : '').toLowerCase();
-  const list = allProducts.filter((p) => p.in_stock !== false && (!q || p.name.toLowerCase().includes(q))).slice(0, 30);
-  const grid = document.getElementById('posGrid');
-  if (!grid) return;
-  grid.innerHTML = '';
-  list.forEach((p) => {
-    const b = el('button', 'btn btn-ghost');
-    b.type = 'button';
-    b.style.cssText = 'flex-direction:column;align-items:flex-start;text-align:left;padding:8px';
-    const s1 = el('span', '', p.name);
-    s1.style.fontSize = '12px';
-    const s2 = el('span', '', '+ ₹' + p.price);
-    s2.style.cssText = 'color:var(--gold);font-size:12px';
-    b.append(s1, s2);
-    b.onclick = () => {
-      if (!posCart[p.id]) posCart[p.id] = { id: p.id, name: p.name, price: Math.round(Number(p.price) || 0), qty: 0 };
-      posCart[p.id].qty += 1;
-      renderPosCart();
-    };
-    grid.appendChild(b);
-  });
-}
-
-function renderPosCart() {
-  const items = Object.values(posCart);
-  const total = items.reduce((s, i) => s + i.qty * i.price, 0);
-  const box = document.getElementById('posCartList');
-  if (!box) return;
-  box.innerHTML = '';
-  if (items.length === 0) {
-    const msg = el('div', '', 'Tap items above to add to bill.');
-    msg.style.cssText = 'color:var(--muted);font-size:12px';
-    box.appendChild(msg);
-    return;
-  }
-  items.forEach((i) => {
-    const r = el('div', 'row-item');
-    r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', fmtItemLinePrice(i)));
-    box.appendChild(r);
-  });
-  const tot = el('div', '', 'Total: ₹' + total);
-  tot.style.cssText = 'text-align:right;font-weight:900;color:var(--gold);margin-top:6px';
-  box.appendChild(tot);
-}
-
-async function submitPosBill() {
-  const items = Object.values(posCart);
-  if (items.length === 0) { showToast('Add items first'); return; }
-  const total = items.reduce((s, i) => s + i.qty * i.price, 0);
-  const cust = document.getElementById('posCust').value.trim() || 'Walk-in Customer';
-  const addr = document.getElementById('posAddr').value.trim() || 'Counter Pickup';
-  try {
-    const { data } = await sb.rpc('create_mart_order', {
-      p_customer_name: cust, p_phone: '9999999999', p_address: addr, p_items: items, p_total: total
-    });
-    if (data && data.id) {
-      await sb.rpc('mart_update_order', { p_pin: managerPin, p_id: data.id, p_status: 'VERIFIED' });
-    }
-    posCart = {};
-    showToast('Bill Created!');
-    refreshManagerData();
-  } catch (e) {
-    showToast(e && e.message ? e.message : 'Error creating bill');
-  }
-}
 function compressImageToBase64(file) {
   return new Promise((resolve) => {
     if (!file) { resolve(null); return; }
