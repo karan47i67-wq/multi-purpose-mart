@@ -2513,11 +2513,11 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
     const isPos = location.pathname.includes('staff') || fnName === 'create_mart_order';
     const header = isPos ? '🧾 NEW COUNTER POS BILL — MULTI PURPOSE MART' : '🛒 NEW ONLINE ORDER — MULTI PURPOSE MART';
     const orderObj = Array.isArray(resData) ? resData[0] : (resData && typeof resData === 'object' ? resData : {});
-    const billNo = orderObj.order_number || orderObj.token_number || orderObj.bill_no || (orderObj.id ? String(orderObj.id).slice(0, 8) : '-');
+    const billNo = orderObj.order_no || params.p_order_no || orderObj.order_number || (orderObj.id ? String(orderObj.id).slice(0, 8) : '-');
     const custName = params.p_customer_name || params.p_name || orderObj.customer_name || 'Walk-in Customer';
     const custPhone = params.p_phone || params.p_customer_phone || orderObj.phone || '';
     const custAddr = params.p_address || orderObj.address || '';
-    const payMode = params.p_payment_mode || params.p_payment || orderObj.payment_mode || 'CASH / UPI';
+    const payMode = params.p_payment_method || orderObj.payment_method || params.p_payment_mode || 'CASH (COD)';
     const rawItems = params.p_items || orderObj.items || [];
     let calcTotal = 0;
     const itemLines = (Array.isArray(rawItems) ? rawItems : []).map(function(it) {

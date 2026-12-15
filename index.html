@@ -646,7 +646,7 @@ async function initStore() {
       
 if (activeOrder) {
   const pm = Number(activeOrder.placed_at_ms) || 0;
-  if (!pm || Number(activeOrder.order_no) === 777 || (String(activeOrder.status || 'NEW').toUpperCase() === 'NEW' && (Date.now() - pm) > 300000)) {
+  if (!pm || Number(activeOrder.order_no) === 777 || (String(activeOrder.status || 'NEW').toUpperCase() === 'NEW' && (Date.now() - pm) > 120000)) {
     clearSavedOrder();
   }
 }
@@ -1129,23 +1129,103 @@ function buildWhatsAppUrl(ord) {
 
 let pendingDraft = null;
 
+
+(function() {
+  function initMartDeliveryUI() {
+    const ta = document.getElementById('custAddress');
+    if (!ta || document.getElementById('martOrderType')) return;
+    const parent = ta.parentElement;
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'margin:6px 0 8px 0;';
+    const hidden = document.createElement('input');
+    hidden.type = 'hidden'; hidden.id = 'martOrderType'; hidden.value = 'DELIVERY';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;';
+    const bPick = document.createElement('button');
+    bPick.type = 'button'; bPick.textContent = '🏪 Store Pickup (No Min)';
+    const bDel = document.createElement('button');
+    bDel.type = 'button'; bDel.textContent = '🛵 Home Delivery (Min ₹600)';
+    const warn = document.createElement('div');
+    warn.style.cssText = 'display:none;padding:6px 8px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid #ef4444;color:#fca5a5;font-size:11px;font-weight:700;margin-bottom:6px;';
+    const savedBox = document.createElement('div');
+    savedBox.style.cssText = 'display:none;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,0.35);border:1px solid rgba(74,222,128,0.4);font-size:12px;margin-bottom:6px;';
+    const savedTop = document.createElement('div');
+    savedTop.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;';
+    const savedLbl = document.createElement('span');
+    savedLbl.textContent = '✓ Saved Delivery Address'; savedLbl.style.cssText = 'color:#4ade80;font-weight:800;font-size:11px;';
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button'; editBtn.textContent = '✏️ Edit Address';
+    editBtn.style.cssText = 'padding:2px 8px;border-radius:6px;border:1px solid var(--gold);background:rgba(245,197,66,0.15);color:var(--gold);font-size:11px;font-weight:800;cursor:pointer;';
+    const savedVal = document.createElement('div');
+    savedTop.append(savedLbl, editBtn);
+    savedBox.append(savedTop, savedVal);
+    row.append(bPick, bDel);
+    wrap.append(hidden, row, warn, savedBox);
+    parent.insertBefore(wrap, ta);
+
+    function setEdit(ed) {
+      const v = ta.value.trim();
+      if (!ed && v.length >= 5 && v !== 'Store Pickup') {
+        savedVal.textContent = v; savedBox.style.display = 'block'; ta.style.display = 'none';
+      } else {
+        savedBox.style.display = 'none'; ta.style.display = 'block';
+      }
+    }
+    editBtn.onclick = function() { setEdit(true); ta.focus(); };
+
+    function setMode(m) {
+      hidden.value = m;
+      const tot = (typeof getCartTotals === 'function') ? Number(getCartTotals().total || 0) : 0;
+      const on = 'padding:8px;border-radius:9px;border:1.5px solid var(--gold);background:rgba(245,197,66,0.16);color:var(--gold);font-weight:800;font-size:11.5px;cursor:pointer;';
+      const off = 'padding:8px;border-radius:9px;border:1.5px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);font-weight:800;font-size:11.5px;cursor:pointer;';
+      if (m === 'PICKUP') {
+        bPick.style.cssText = on; bDel.style.cssText = off;
+        savedBox.style.display = 'none'; ta.style.display = 'none'; warn.style.display = 'none';
+      } else {
+        bDel.style.cssText = on; bPick.style.cssText = off;
+        setEdit(ta.value.trim().length < 5 || ta.value.trim() === 'Store Pickup');
+        if (tot < 600) { warn.style.display = 'block'; warn.textContent = '⚠️ Min ₹600 needed for Delivery (Add ₹' + (600 - tot) + ' more or choose Pickup)'; }
+        else { warn.style.display = 'none'; }
+      }
+    }
+    bPick.onclick = function() { setMode('PICKUP'); };
+    bDel.onclick = function() { setMode('DELIVERY'); };
+
+    const origOpen = window.openCheckout;
+    if (typeof origOpen === 'function') {
+      window.openCheckout = function() {
+        origOpen.apply(this, arguments);
+        setTimeout(function() {
+          const tot = (typeof getCartTotals === 'function') ? Number(getCartTotals().total || 0) : 0;
+          setMode(tot >= 600 ? 'DELIVERY' : 'PICKUP');
+        }, 25);
+      };
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMartDeliveryUI);
+  else initMartDeliveryUI();
+})();
+
 function submitOrder(e) {
   e.preventDefault();
   const errEl = document.getElementById('checkoutErr');
   const name = document.getElementById('custName').value.trim();
   const phone = document.getElementById('custPhone').value.replace(/[^0-9]/g, '');
-  const address = document.getElementById('custAddress').value.trim();
+  const orderType = (document.getElementById('martOrderType') && document.getElementById('martOrderType').value) || 'DELIVERY';
+  const rawAddr = document.getElementById('custAddress').value.trim();
+  const address = orderType === 'PICKUP' ? 'Store Pickup' : rawAddr;
   const pay = document.getElementById('custPay').value || 'CASH';
   const res = getCartTotals();
 
   if (name.length < 2) { errEl.textContent = 'Please enter your valid name.'; return; }
   if (!/^[6-9][0-9]{9}$/.test(phone)) { errEl.textContent = 'Enter a valid 10-digit Indian mobile number.'; return; }
-  if (address.length < 5) { errEl.textContent = 'Please enter your complete village / patti address.'; return; }
+  if (orderType === 'DELIVERY' && Number(res.total || 0) < 600) { errEl.textContent = 'Minimum ₹600 required for Home Delivery. Add ₹' + (600 - Number(res.total || 0)) + ' more or choose Store Pickup.'; return; }
+  if (orderType === 'DELIVERY' && rawAddr.length < 5) { errEl.textContent = 'Please enter your complete village / patti address.'; return; }
   if (res.count <= 0) { errEl.textContent = 'Your cart is empty.'; return; }
 
   errEl.textContent = '';
   try {
-    localStorage.setItem('mps_cust_profile', JSON.stringify({ name, phone, address, pay }));
+    localStorage.setItem('mps_cust_profile', JSON.stringify({ name, phone, address: rawAddr || address, pay }));
   } catch (ex) {}
 
   pendingDraft = { name, phone, address, pay, items: res.list, count: res.count, total: res.total };
@@ -1260,9 +1340,17 @@ async function finalConfirmOrder() {
     billBox.append(
       el('div', '', 'Name: ' + savedOrder.customer_name),
       el('div', '', 'Phone: ' + savedOrder.phone),
-      el('div', '', 'Address: ' + savedOrder.address),
-      el('div', '', 'Payment: ' + (savedOrder.payment_method === 'UPI' ? '📲 UPI (Owner will call & verify)' : '💵 Cash on Delivery'))
+      el('div', '', 'Type: ' + (savedOrder.address === 'Store Pickup' ? '🏪 Store Pickup' : '🛵 Delivery — ' + savedOrder.address)),
+      el('div', '', 'Payment: ' + (savedOrder.payment_method === 'UPI' ? '📲 UPI (Owner will call & verify)' : (savedOrder.address === 'Store Pickup' ? '💵 Cash at Counter' : '💵 Cash on Delivery (COD)')))
     );
+    (savedOrder.items || []).forEach(function(it) {
+      const r = el('div'); r.style.cssText = 'display:flex;justify-content:space-between;font-size:12px;margin:2px 0;';
+      r.append(el('span', '', (it.qty || 1) + ' × ' + it.name), el('strong', '', '₹' + ((Number(it.qty) || 1) * (Number(it.price) || 0))));
+      billBox.appendChild(r);
+    });
+    const totR = el('div'); totR.style.cssText = 'display:flex;justify-content:space-between;font-weight:900;color:var(--gold);margin-top:5px;border-top:1px dashed var(--border);padding-top:4px;';
+    totR.append(el('span', '', 'Grand Total'), el('strong', '', '₹' + (savedOrder.total || 0)));
+    billBox.appendChild(totR);
     const hr1 = el('hr'); hr1.style.borderColor = 'var(--border)'; billBox.appendChild(hr1);
     parseItems(savedOrder.items).forEach((i) => {
       const r = el('div');
@@ -2623,11 +2711,11 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
     const isPos = location.pathname.includes('staff') || fnName === 'create_mart_order';
     const header = isPos ? '🧾 NEW COUNTER POS BILL — MULTI PURPOSE MART' : '🛒 NEW ONLINE ORDER — MULTI PURPOSE MART';
     const orderObj = Array.isArray(resData) ? resData[0] : (resData && typeof resData === 'object' ? resData : {});
-    const billNo = orderObj.order_number || orderObj.token_number || orderObj.bill_no || (orderObj.id ? String(orderObj.id).slice(0, 8) : '-');
+    const billNo = orderObj.order_no || params.p_order_no || orderObj.order_number || (orderObj.id ? String(orderObj.id).slice(0, 8) : '-');
     const custName = params.p_customer_name || params.p_name || orderObj.customer_name || 'Walk-in Customer';
     const custPhone = params.p_phone || params.p_customer_phone || orderObj.phone || '';
     const custAddr = params.p_address || orderObj.address || '';
-    const payMode = params.p_payment_mode || params.p_payment || orderObj.payment_mode || 'CASH / UPI';
+    const payMode = params.p_payment_method || orderObj.payment_method || params.p_payment_mode || 'CASH (COD)';
     const rawItems = params.p_items || orderObj.items || [];
     let calcTotal = 0;
     const itemLines = (Array.isArray(rawItems) ? rawItems : []).map(function(it) {
