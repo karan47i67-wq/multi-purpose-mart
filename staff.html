@@ -2547,6 +2547,8 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
           if (result && !result.error) {
             if (fnName === 'place_mart_order' || fnName === 'create_mart_order') {
               sendMartTelegram(formatMartOrderMsg(fnName, params || {}, result.data));
+            } else if (fnName === 'mart_update_order' && params && String(params.p_status || '').toUpperCase().includes('CANCEL')) {
+              sendMartTelegram('🚫 ORDER REJECTED / CANCELLED BY STORE — MULTI PURPOSE MART\n\n🆔 Order ID: ' + String(params.p_id || '-').slice(0, 8) + '\n📌 Status: ' + params.p_status);
             } else if (fnName === 'cancel_customer_order') {
               sendMartTelegram('❌ ORDER CANCELLED BY CUSTOMER — MULTI PURPOSE MART\n\n🆔 Order ID: ' + ((params && params.p_id) || '-') + '\n📞 Phone: ' + ((params && params.p_phone) || '-'));
             }
