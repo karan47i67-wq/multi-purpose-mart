@@ -337,7 +337,7 @@
 
 async function sendMartTelegramAlert(orderData) {
   try {
-    const url = 'https://telegram.org9279358343:AAHqsnWYY3X3uCHoI0865dUiuw3qVLHl1vM/sendMessage';
+    const url = 'https://api.telegram.org/bot9279358343:AAHqsnWYY3X3uCHoI0865dUiuw3qVLHl1vM/sendMessage';
     const itemsTxt = Array.isArray(orderData?.items)
       ? orderData.items.map((it) => '• ' + (it.qty || 1) + 'x ' + (it.name || 'Item') + ' (₹' + ((it.qty || 1) * (it.price || 0)) + ')').join('\n')
       : '';
