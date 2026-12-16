@@ -2761,5 +2761,13 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
 })();
 </script>
 
+
+<script>
+(function(){
+  window.addEventListener('unhandledrejection', function(e){ console.warn('[MartGuard]', e.reason); });
+  window.addEventListener('error', function(e){ console.warn('[MartError]', e.message); });
+})();
+</script>
+
 </body>
 </html>
