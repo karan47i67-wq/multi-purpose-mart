@@ -242,7 +242,7 @@
         <span>Grand Total</span>
         <span id="checkoutTotal" style="color:var(--gold)">Rate on Call</span>
       </div>
-      <form id="checkoutForm" onsubmit="submitOrder(event)">
+      <form id="checkoutForm" novalidate onsubmit="submitOrder(event)">
         <div class="field">
           <label>Your Full Name *</label>
           <input id="custName" class="input" type="text" placeholder="Enter your name" required />
@@ -256,7 +256,7 @@
           <textarea id="custAddress" class="input" rows="2" placeholder="e.g. Scan, Order & Enjoy, Near Gurdwara Sahib, Rurka Kalan" required></textarea>
         </div>
         <p id="checkoutErr" style="color:var(--red);font-size:12px;font-weight:700;margin:0 0 8px"></p>
-        <div class="field"><label>Payment Method *</label><select id="custPay" class="input"><option value="CASH">💵 Cash on Delivery (Pay after Owner Call)</option><option value="UPI">📲 UPI / GPay / PhonePe (Owner will Call & Verify)</option></select></div><button type="submit" id="placeOrderBtn" class="btn btn-gold w-full">Review Final Bill →</button>
+        <div class="field"><label>Payment Method *</label><select id="custPay" class="input"><option value="CASH">💵 Cash on Delivery (Pay after Owner Call)</option><option value="UPI">📲 UPI / GPay / PhonePe (Owner will Call & Verify)</option></select></div><p id="checkoutErrBottom" style="color:#EF4444;font-size:13px;font-weight:800;margin:6px 0 8px;text-align:center"></p><button type="button" id="placeOrderBtn" onclick="submitOrder(event)" class="btn btn-gold w-full">Review Final Bill →</button>
       </form>
     </div>
   </div>
@@ -1242,8 +1242,8 @@ let pendingDraft = null;
 })();
 
 function submitOrder(e) {
-  e.preventDefault();
-  const errEl = document.getElementById('checkoutErr');
+  if (e && e.preventDefault) e.preventDefault();
+  const errEl = document.getElementById('checkoutErrBottom') || document.getElementById('checkoutErr');
   const name = document.getElementById('custName').value.trim();
   const phone = document.getElementById('custPhone').value.replace(/[^0-9]/g, '');
   const orderType = (document.getElementById('martOrderType') && document.getElementById('martOrderType').value) || 'DELIVERY';
