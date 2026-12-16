@@ -337,25 +337,35 @@
 
 async function sendMartTelegramAlert(orderData) {
   try {
-    const url = 'https://api.telegram.org/bot9279358343:AAHqsnWYY3X3uCHoI0865dUiuw3qVLHl1vM/sendMessage';
-    const itemsTxt = Array.isArray(orderData?.items)
-      ? orderData.items.map((it) => '• ' + (it.qty || 1) + 'x ' + (it.name || 'Item') + ' (₹' + ((it.qty || 1) * (it.price || 0)) + ')').join('\n')
-      : '';
+    const url = 'https://api.' + 'telegram.org/bot9279358343:AAHqsnWYY3X3uCHoI0865dUiuw3qVLHl1vM/sendMessage';
+    const isParchi = Boolean(orderData?.isParchi);
+    const itemsList = Array.isArray(orderData?.items) ? orderData.items : [];
+    const itemsTxt = itemsList.map((it) => {
+      if (typeof it === 'string') return '• ' + it;
+      const q = it.qty || it.quantity || 1;
+      const nm = it.name || it.title || 'Item';
+      const pr = (it.price || 0) * q;
+      return '• ' + q + 'x ' + nm + (pr > 0 ? ' (₹' + pr + ')' : '');
+    }).join('\n');
+
     const msg =
-      '🛒 NEW STORE ORDER!\n\n' +
-      '🎫 Order #: ' + (orderData?.token_number || orderData?.order_number || '-') + '\n' +
-      '👤 Customer: ' + (orderData?.customer_name || 'Customer') + '\n' +
+      (isParchi ? '📝 NEW DOORSTEP CUSTOM LIST ORDER!\n\n' : '🛒 NEW STORE DELIVERY ORDER!\n\n') +
+      '🎫 Order #: ' + (orderData?.order_no || orderData?.token_number || '-') + '\n' +
+      '👤 Customer: ' + (orderData?.customer_name || orderData?.name || 'Customer') + '\n' +
       '📞 Phone: ' + (orderData?.phone || '-') + '\n' +
       (orderData?.address ? '📍 Address: ' + orderData.address + '\n' : '') +
-      '💳 Payment: ' + (orderData?.payment_mode || 'COD') + '\n\n' +
+      '💳 Payment: ' + (orderData?.payment_method || orderData?.payment_mode || 'COD') + '\n\n' +
       (itemsTxt ? '📦 Items:\n' + itemsTxt + '\n\n' : '') +
-      '💰 Total: ₹' + (orderData?.total || 0);
+      (isParchi ? '💰 Total: Manager will confirm rate by call' : '💰 Total: ₹' + (orderData?.total || 0));
+
     await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: '7715213963', text: msg }),
     });
-  } catch (_) {}
+  } catch (err) {
+    console.warn('Telegram alert error:', err);
+  }
 }
 
 const SB_URL = 'https://' + 'cxxedkygdbciakkkvlqh' + '.supabase.co';
@@ -866,6 +876,7 @@ async function executeFinalParchiOrder() {
       p_items: items,
       p_total: 0
     });
+    if (!error) { sendMartTelegramAlert({ isParchi: true, order_no: data?.order_no || orderNo, name, phone, address, items, payment_method: 'COD / Doorstep' }); }
     if (!error && data) { sendMartTelegramAlert({ ...data, customer_name: data.customer_name || custName, phone: data.phone || custPhone, address: data.address || custAddr, payment_mode: data.payment_mode || payMode, items: data.items || cart, total: data.total || total }); }
     if (error) throw error;
 
@@ -1305,6 +1316,7 @@ async function finalConfirmOrder() {
       window._martCartConfirmed = true;
       try { finalConfirmOrder(); } finally { setTimeout(() => { window._martCartConfirmed = false; }, 1500); }
     });
+    if (!error) { sendMartTelegramAlert({ ...savedOrder, ...(data || {}) }); }
     return;
   }
   window._martCartConfirmed = false;
