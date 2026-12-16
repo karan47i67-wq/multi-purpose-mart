@@ -877,7 +877,6 @@ async function executeFinalParchiOrder() {
       p_total: 0
     });
     if (!error) { sendMartTelegramAlert({ isParchi: true, order_no: data?.order_no || orderNo, name, phone, address, items, payment_method: 'COD / Doorstep' }); }
-    if (!error && data) { sendMartTelegramAlert({ ...data, customer_name: data.customer_name || custName, phone: data.phone || custPhone, address: data.address || custAddr, payment_mode: data.payment_mode || payMode, items: data.items || cart, total: data.total || total }); }
     if (error) throw error;
 
     const savedOrder = {
@@ -1355,6 +1354,7 @@ async function finalConfirmOrder() {
       if (error) throw error;
       if (data) savedOrder = data;
     }
+    sendMartTelegramAlert(savedOrder);
 
     activeOrder = savedOrder;
     try { savedOrder.placed_at_ms = Date.now(); localStorage.setItem('mps_active_order', JSON.stringify(savedOrder)); } catch (ex) {}
