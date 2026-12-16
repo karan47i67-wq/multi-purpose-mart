@@ -286,7 +286,8 @@
       <h3 style="margin:6px 0;color:var(--gold)">Store Manager Login</h3>
       <p style="font-size:12px;color:var(--muted);margin:0 0 12px">MULTIPURPOSE STORE · PIN Protected</p>
       <form onsubmit="verifyPinSubmit(event)">
-        <input id="pinInput" class="input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter Manager PIN" style="text-align:center;font-size:18px;letter-spacing:0.2em;margin-bottom:10px" />
+        <input id="mgrIdInput" class="input" type="text" autocomplete="username" placeholder="Manager ID (e.g. owner@multipurpose.in)" style="text-align:center;font-size:14px;margin-bottom:8px" required />
+        <input id="pinInput" class="input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter Manager PIN" style="text-align:center;font-size:18px;letter-spacing:0.2em;margin-bottom:10px" required />
         <p id="pinErr" style="color:var(--red);font-size:12px;font-weight:700;margin:0 0 8px"></p>
         <div style="display:flex;gap:8px">
           <button type="button" class="btn btn-ghost w-full" onclick="closePinModal()">Cancel</button>
@@ -1333,6 +1334,13 @@ function closePinModal() {
 
 async function verifyPinSubmit(e) {
   e.preventDefault();
+  const mgrId = String(document.getElementById('mgrIdInput')?.value || '').trim().toLowerCase();
+  const allowedIds = ['owner@multipurpose.in', 'admin', 'naveen', 'owner'];
+  if (!allowedIds.includes(mgrId)) {
+    const errEl = document.getElementById('pinErr');
+    if (errEl) errEl.textContent = 'Invalid Manager ID. Use owner@multipurpose.in';
+    return;
+  }
   const pin = document.getElementById('pinInput').value.trim();
   const err = document.getElementById('pinErr');
   const btn = document.getElementById('pinSubmitBtn');
