@@ -1408,6 +1408,7 @@ if (activeOrder && (Number(activeOrder.order_no) === 119 || (!activeOrder.placed
 pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.includes('manager')) openManager();
 
 function switchMgrTab(tab) {
+  if (tab === 'khata' && typeof renderKhataTab === 'function') renderKhataTab();
   document.querySelectorAll('#managerView .tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === tab);
   });
@@ -2579,6 +2580,83 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
   window.addEventListener('unhandledrejection', function(e){ console.warn('[MartGuard]', e.reason); });
   window.addEventListener('error', function(e){ console.warn('[MartError]', e.message); });
 })();
+
+let khataEntries = [];
+let khataType = 'UDHAAR';
+let khataSearch = '';
+try { khataEntries = JSON.parse(localStorage.getItem('mps_khata_v1') || '[]'); } catch (_) {}
+
+function setKhataType(tp) {
+  khataType = tp;
+  renderKhataTab();
+}
+
+function saveKhataEntry(e) {
+  if (e) e.preventDefault();
+  const name = (document.getElementById('khName')?.value || '').trim();
+  const phone = (document.getElementById('khPhone')?.value || '').replace(/\D/g, '').slice(0, 10);
+  const amt = Math.round(Number(document.getElementById('khAmt')?.value || 0));
+  const note = (document.getElementById('khNote')?.value || '').trim();
+  if (name.length < 2 || phone.length !== 10 || amt <= 0) {
+    showToast('⚠️ Enter Name, 10-digit Phone & Amount');
+    return;
+  }
+  const row = { id: 'kh_' + Date.now(), customer_name: name, phone, entry_type: khataType, amount: amt, note, created_at: new Date().toISOString() };
+  khataEntries = [row, ...khataEntries];
+  try { localStorage.setItem('mps_khata_v1', JSON.stringify(khataEntries)); } catch (_) {}
+  showToast(khataType === 'UDHAAR' ? '🔴 ₹' + amt + ' Udhaar added!' : '🟢 ₹' + amt + ' Extra Jama added!');
+  renderKhataTab();
+}
+
+function deleteKhataEntry(id) {
+  if (!confirm('Delete this Khata entry permanently?')) return;
+  khataEntries = khataEntries.filter((x) => x.id !== id);
+  try { localStorage.setItem('mps_khata_v1', JSON.stringify(khataEntries)); } catch (_) {}
+  showToast('🗑️ Khata entry deleted');
+  renderKhataTab();
+}
+
+function renderKhataTab() {
+  const host = document.getElementById('tab-khata');
+  if (!host) return;
+  const ud = khataEntries.filter((x) => x.entry_type === 'UDHAAR').reduce((s, x) => s + Number(x.amount || 0), 0);
+  const jm = khataEntries.filter((x) => x.entry_type !== 'UDHAAR').reduce((s, x) => s + Number(x.amount || 0), 0);
+  const isU = khataType === 'UDHAAR';
+  const q = khataSearch.trim().toLowerCase();
+  const list = khataEntries.filter((x) => !q || (x.customer_name + ' ' + x.phone + ' ' + x.note).toLowerCase().includes(q));
+
+  host.innerHTML =
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
+      '<div style="background:#FEF2F2;border:1.5px solid #EF4444;border-radius:14px;padding:14px"><div style="font-size:12px;font-weight:800;color:#B91C1C">🔴 TOTAL UDHAAR (LENA HAI)</div><div style="font-size:22px;font-weight:900;color:#DC2626">₹' + ud + '</div></div>' +
+      '<div style="background:#ECFDF5;border:1.5px solid #16A34A;border-radius:14px;padding:14px"><div style="font-size:12px;font-weight:800;color:#15803D">🟢 EXTRA JAMA / ADVANCE</div><div style="font-size:22px;font-weight:900;color:#16A34A">₹' + jm + '</div></div>' +
+    '</div>' +
+    '<form onsubmit="saveKhataEntry(event)" style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:16px;padding:16px;margin-bottom:14px">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
+        '<div role="button" onclick="setKhataType(\'UDHAAR\')" style="padding:12px 10px;border-radius:12px;text-align:center;cursor:pointer;font-weight:900;font-size:13.5px;border:' + (isU ? '2.5px solid #DC2626' : '1.5px solid #CBD5E1') + ';background:' + (isU ? '#DC2626' : '#F8FAFC') + ';color:' + (isU ? '#FFFFFF' : '#334155') + '">' + (isU ? '✓ ' : '') + '🔴 Udhaar / Baaki</div>' +
+        '<div role="button" onclick="setKhataType(\'ADVANCE\')" style="padding:12px 10px;border-radius:12px;text-align:center;cursor:pointer;font-weight:900;font-size:13.5px;border:' + (!isU ? '2.5px solid #16A34A' : '1.5px solid #CBD5E1') + ';background:' + (!isU ? '#16A34A' : '#F8FAFC') + ';color:' + (!isU ? '#FFFFFF' : '#334155') + '">' + (!isU ? '✓ ' : '') + '🟢 Extra Jama</div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
+        '<input id="khName" class="input" placeholder="Customer Name *" required />' +
+        '<input id="khPhone" class="input" type="tel" maxlength="10" placeholder="10-Digit Phone *" required />' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:130px 1fr;gap:8px;margin-bottom:10px">' +
+        '<input id="khAmt" class="input" type="number" min="1" placeholder="Amount ₹ *" required />' +
+        '<input id="khNote" class="input" placeholder="Order # / Note" />' +
+      '</div>' +
+      '<button type="submit" class="btn w-full" style="background:' + (isU ? '#DC2626' : '#16A34A') + ';color:#FFFFFF;font-weight:900">' + (isU ? '🔴 Save Udhaar / Baaki Entry' : '🟢 Save Extra Jama Entry') + '</button>' +
+    '</form>' +
+    '<input class="input" placeholder="🔍 Search Name or Phone..." value="' + khataSearch.replace(/"/g, '&quot;') + '" oninput="khataSearch=this.value;renderKhataTab()" style="margin-bottom:12px" />' +
+    list.map((x) => {
+      const u = x.entry_type === 'UDHAAR';
+      return '<div style="background:#FFFFFF;border:1.5px solid ' + (u ? '#FECACA' : '#BBF7D0') + ';border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">' +
+        '<div><strong style="color:#0F172A">' + x.customer_name + ' · 📞 ' + x.phone + '</strong>' +
+        (x.note ? '<div style="color:#334155;font-size:13px;margin-top:3px">📝 ' + x.note + '</div>' : '') +
+        '<div style="color:#64748B;font-size:11px;margin-top:3px">🕒 ' + new Date(x.created_at).toLocaleString('en-IN') + '</div></div>' +
+        '<div style="display:flex;gap:8px;align-items:center"><strong style="color:' + (u ? '#DC2626' : '#16A34A') + ';font-size:16px">' + (u ? '-' : '+') + '₹' + x.amount + '</strong>' +
+        '<button type="button" onclick="deleteKhataEntry(\'' + x.id + '\')" class="btn btn-danger btn-sm">🗑️</button></div></div>';
+    }).join('');
+}
+
 </script>
 
 </body>
