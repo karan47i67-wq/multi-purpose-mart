@@ -373,6 +373,29 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 const WA_NUM = '917009076724';
 const STORE_UPI_ID = 'mab.037216053720006@axisbank';
 
+async function loadMartPromoBanner() {
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/store_promo?id=eq.1&select=*', { headers: { apikey: SB_KEY } });
+    if (!res.ok) return;
+    const rows = await res.json();
+    const p = Array.isArray(rows) ? rows[0] : null;
+    const box = document.getElementById('martPromoBanner');
+    if (!box) return;
+    if (!p || !p.active || (!p.title && !p.subtitle && !p.image_data)) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    box.innerHTML =
+      '<div style="border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#ECFDF5,#DCFCE7);border:1.5px solid #16A34A;box-shadow:0 6px 20px rgba(22,163,74,0.12);margin-bottom:10px">' +
+        (p.image_data ? '<img src="' + p.image_data + '" alt="Offer" style="width:100%;max-height:230px;object-fit:cover;display:block" />' : '') +
+        ((p.title || p.subtitle) ? '<div style="padding:12px 14px"><span style="display:inline-block;font-size:10.5px;font-weight:900;padding:2px 8px;border-radius:999px;background:#16A34A;color:#fff;margin-bottom:4px">📢 TODAY\'S OFFER</span>' +
+          (p.title ? '<div style="font-size:16px;font-weight:900;color:#0F172A">' + p.title + '</div>' : '') +
+          (p.subtitle ? '<div style="font-size:13px;color:#334155;margin-top:3px;font-weight:600">' + p.subtitle + '</div>' : '') + '</div>' : '') +
+      '</div>';
+  } catch (_) {}
+}
+setTimeout(loadMartPromoBanner, 400);
+setInterval(loadMartPromoBanner, 8000);
+
+
 function buildUpiDeepLink(amount, orderNote) {
   const amt = Math.max(1, Math.round(Number(amount) || 0));
   return 'upi://pay?pa=' + encodeURIComponent(STORE_UPI_ID) +
@@ -2805,27 +2828,7 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
   window.addEventListener('error', function(e){ console.warn('[MartError]', e.message); });
 })();
 
-async function loadMartPromoBanner() {
-  try {
-    const res = await fetch(SB_URL + '/rest/v1/store_promo?id=eq.1&select=*', { headers: { apikey: SB_KEY } });
-    if (!res.ok) return;
-    const rows = await res.json();
-    const p = Array.isArray(rows) ? rows[0] : null;
-    const box = document.getElementById('martPromoBanner');
-    if (!box) return;
-    if (!p || !p.active || (!p.title && !p.subtitle && !p.image_data)) { box.classList.add('hidden'); return; }
-    box.classList.remove('hidden');
-    box.innerHTML =
-      '<div style="border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#ECFDF5,#DCFCE7);border:1.5px solid #16A34A;box-shadow:0 6px 20px rgba(22,163,74,0.12)">' +
-        (p.image_data ? '<img src="' + p.image_data + '" alt="Offer" style="width:100%;max-height:230px;object-fit:cover;display:block" />' : '') +
-        ((p.title || p.subtitle) ? '<div style="padding:12px 14px"><span style="display:inline-block;font-size:10.5px;font-weight:900;padding:2px 8px;border-radius:999px;background:#16A34A;color:#fff;margin-bottom:4px">📢 TODAY\'S OFFER</span>' +
-          (p.title ? '<div style="font-size:16px;font-weight:900;color:#0F172A">' + p.title + '</div>' : '') +
-          (p.subtitle ? '<div style="font-size:13px;color:#334155;margin-top:3px;font-weight:600">' + p.subtitle + '</div>' : '') + '</div>' : '') +
-      '</div>';
-  } catch (_) {}
-}
-loadMartPromoBanner();
-setInterval(loadMartPromoBanner, 8000);
+
 
 </script>
 

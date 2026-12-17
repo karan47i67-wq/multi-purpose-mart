@@ -326,7 +326,7 @@
       <button type="button" class="tab" data-tab="inventory" onclick="switchMgrTab('inventory')">Inventory &amp; Bulk Add</button>
       <button type="button" class="tab" data-tab="history" onclick="switchMgrTab('history')">History &amp; CSV</button>
       <button type="button" class="tab" data-tab="khata" onclick="switchMgrTab('khata')">📒 KhataBook</button>
-      <button type="button" class="tab" data-tab="settings" onclick="switchMgrTab('settings')">Store &amp; QR</button>
+      <button type="button" class="tab" data-tab="settings" onclick="switchMgrTab('settings');setTimeout(mountMartPromoInsideSettings,50)">Store &amp; QR</button>
     </div>
 
     <div id="tab-orders"></div>
@@ -2696,6 +2696,19 @@ async function saveMartPromo(toggleAct) {
     showToast(body.active ? '📢 Live Offer Banner is NOW ON!' : '⏸️ Offer Banner turned OFF');
     renderMartPromoEditor(true);
   } catch (_) { showToast('⚠️ Could not save banner'); }
+}
+
+
+function mountMartPromoInsideSettings() {
+  const box = document.getElementById('tab-settings');
+  if (!box) return;
+  let ed = document.getElementById('martPromoEditor');
+  if (!ed) {
+    ed = document.createElement('div');
+    ed.id = 'martPromoEditor';
+    box.prepend(ed);
+  }
+  renderMartPromoEditor(false);
 }
 
 async function renderMartPromoEditor(skipFetch) {
