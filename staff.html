@@ -1417,6 +1417,7 @@ function switchMgrTab(tab) {
   });
   if (tab === 'pos' && typeof renderMgrPos === 'function') renderMgrPos();
   renderActiveManagerTab(tab);
+  if (tab === 'settings' && typeof mountMartPromoInsideSettings === 'function') mountMartPromoInsideSettings();
 }
 
 async function fetchAllProductsAZ() {
