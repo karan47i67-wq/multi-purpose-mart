@@ -334,7 +334,7 @@
     <div id="tab-inventory" class="hidden"></div>
     <div id="tab-history" class="hidden"></div>
     <div id="tab-khata" class="hidden"></div>
-    <div id="tab-settings" class="hidden"></div>
+    <div id="tab-settings" class="hidden"><div id="martPromoEditor"></div></div>
   </div>
 <script>
 const SB_URL = 'https://' + 'cxxedkygdbciakkkvlqh' + '.supabase.co';
@@ -2264,7 +2264,8 @@ function exportOrdersCsv() {
 
 function renderMgrSettings() {
   const box = document.getElementById('tab-settings');
-  box.innerHTML = '';
+  box.innerHTML = '<div id="martPromoEditor"></div>';
+  renderMartPromoEditor();
   const liveUrl = window.location.origin;
   
 
@@ -2655,6 +2656,76 @@ function renderKhataTab() {
         '<div style="display:flex;gap:8px;align-items:center"><strong style="color:' + (u ? '#DC2626' : '#16A34A') + ';font-size:16px">' + (u ? '-' : '+') + '₹' + x.amount + '</strong>' +
         '<button type="button" onclick="deleteKhataEntry(\'' + x.id + '\')" class="btn btn-danger btn-sm">🗑️</button></div></div>';
     }).join('');
+}
+
+
+let martPromoState = { active: false, title: '', subtitle: '', image_data: '' };
+function handleMartPromoImg(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = (ev) => {
+    const im = new Image();
+    im.onload = () => {
+      const sc = im.width > 900 ? 900 / im.width : 1;
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * sc);
+      c.height = Math.round(im.height * sc);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      martPromoState.image_data = c.toDataURL('image/jpeg', 0.78);
+      renderMartPromoEditor(true);
+    };
+    im.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+}
+
+async function saveMartPromo(toggleAct) {
+  const tEl = document.getElementById('mpPromoTitle');
+  const sEl = document.getElementById('mpPromoSub');
+  if (tEl) martPromoState.title = tEl.value.trim();
+  if (sEl) martPromoState.subtitle = sEl.value.trim();
+  if (typeof toggleAct === 'boolean') martPromoState.active = toggleAct;
+  const body = { id: 1, active: Boolean(martPromoState.active), title: martPromoState.title, subtitle: martPromoState.subtitle, image_data: martPromoState.image_data || '', updated_at: new Date().toISOString() };
+  try {
+    await fetch(SB_URL + '/rest/v1/store_promo?on_conflict=id', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify(body)
+    });
+    showToast(body.active ? '📢 Live Offer Banner is NOW ON!' : '⏸️ Offer Banner turned OFF');
+    renderMartPromoEditor(true);
+  } catch (_) { showToast('⚠️ Could not save banner'); }
+}
+
+async function renderMartPromoEditor(skipFetch) {
+  const host = document.getElementById('martPromoEditor');
+  if (!host) return;
+  if (!skipFetch) {
+    try {
+      const res = await fetch(SB_URL + '/rest/v1/store_promo?id=eq.1&select=*', { headers: { apikey: SB_KEY } });
+      if (res.ok) {
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows[0]) martPromoState = rows[0];
+      }
+    } catch (_) {}
+  }
+  const act = Boolean(martPromoState.active);
+  host.innerHTML =
+    '<div style="background:#FFFFFF;border:1.5px solid #CBD5E1;border-radius:16px;padding:16px;margin-bottom:16px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">' +
+        '<div><strong style="font-size:16px;color:#0F172A">📢 Customer Page Offer / Ad Banner</strong><div style="font-size:12px;color:#475569">Upload photo or write offer — shows live at top of Store Page</div></div>' +
+        '<button type="button" onclick="saveMartPromo(' + (!act) + ')" class="btn btn-sm" style="background:' + (act ? '#16A34A' : '#64748B') + ';color:#fff">' + (act ? '🟢 Banner: ON (Live)' : '⚫ Banner: OFF') + '</button>' +
+      '</div>' +
+      '<input id="mpPromoTitle" class="input" placeholder="Offer Headline (e.g. 🔥 Special Combo Offer!)" value="' + String(martPromoState.title || '').replace(/"/g, '&quot;') + '" style="margin-bottom:8px" />' +
+      '<input id="mpPromoSub" class="input" placeholder="Offer Details (e.g. Free delivery on orders above ₹600)" value="' + String(martPromoState.subtitle || '').replace(/"/g, '&quot;') + '" style="margin-bottom:8px" />' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">' +
+        '<label class="btn btn-ghost btn-sm" style="cursor:pointer">📸 Choose Offer / Ad Photo<input type="file" accept="image/*" style="display:none" onchange="handleMartPromoImg(this)" /></label>' +
+        (martPromoState.image_data ? '<button type="button" onclick="martPromoState.image_data=\'\';renderMartPromoEditor(true)" class="btn btn-danger btn-sm">🗑️ Remove Photo</button>' : '') +
+      '</div>' +
+      (martPromoState.image_data ? '<img src="' + martPromoState.image_data + '" style="width:100%;max-height:160px;object-fit:cover;border-radius:10px;margin-bottom:10px;border:1px solid #CBD5E1" />' : '') +
+      '<button type="button" onclick="saveMartPromo()" class="btn btn-gold w-full">✓ Save &amp; Publish Offer Banner</button>' +
+    '</div>';
 }
 
 </script>
