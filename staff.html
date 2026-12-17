@@ -325,6 +325,7 @@
       <button type="button" class="tab" data-tab="pos" onclick="switchMgrTab('pos')">+ Quick Bill (POS)</button>
       <button type="button" class="tab" data-tab="inventory" onclick="switchMgrTab('inventory')">Inventory &amp; Bulk Add</button>
       <button type="button" class="tab" data-tab="history" onclick="switchMgrTab('history')">History &amp; CSV</button>
+      <button type="button" class="tab" data-tab="khata" onclick="switchMgrTab('khata')">📒 KhataBook</button>
       <button type="button" class="tab" data-tab="settings" onclick="switchMgrTab('settings')">Store &amp; QR</button>
     </div>
 
@@ -332,6 +333,7 @@
     <div id="tab-pos" class="hidden"></div>
     <div id="tab-inventory" class="hidden"></div>
     <div id="tab-history" class="hidden"></div>
+    <div id="tab-khata" class="hidden"></div>
     <div id="tab-settings" class="hidden"></div>
   </div>
 <script>
@@ -1409,7 +1411,7 @@ function switchMgrTab(tab) {
   document.querySelectorAll('#managerView .tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === tab);
   });
-  ['orders', 'pos', 'inventory', 'history', 'settings'].forEach((t) => {
+  ['orders', 'pos', 'inventory', 'history', 'khata', 'settings'].forEach((t) => {
     document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
   });
   if (tab === 'pos' && typeof renderMgrPos === 'function') renderMgrPos();
