@@ -2164,9 +2164,15 @@ function filterInvList() {
   box.innerHTML = '';
   list.forEach((p) => {
     const row = el('div', 'row-item');
+    if (p.image_url) {
+      const th = document.createElement('img');
+      th.src = p.image_url;
+      th.style.cssText = 'width:38px;height:38px;border-radius:8px;object-fit:cover;border:1px solid #CBD5E1;flex-shrink:0';
+      row.appendChild(th);
+    }
     const info = el('div'); info.style.cssText = 'min-width:0;flex:1';
     const nm = el('div', '', p.name); nm.style.cssText = 'font-weight:700;font-size:13px';
-    const ct = el('div', '', p.category); ct.style.cssText = 'font-size:11px;color:var(--muted)';
+    const ct = el('div', '', p.category + (p.image_url ? ' · 🖼️ Photo' : '')); ct.style.cssText = 'font-size:11px;color:var(--muted)';
     info.append(nm, ct);
 
     const pInp = el('input', 'input'); pInp.type = 'number'; pInp.value = p.price;
@@ -2188,6 +2194,10 @@ function filterInvList() {
       p.in_stock = next; filterInvList(); showToast(next ? 'Marked In Stock' : 'Marked Out of Stock');
     };
 
+    const bEdit = el('button', 'btn btn-ghost btn-sm', '✏️ Edit');
+    bEdit.type = 'button';
+    bEdit.onclick = () => openEditProductModal(p);
+
     const bDel = el('button', 'btn btn-danger btn-sm', '🗑️');
     bDel.type = 'button';
     bDel.onclick = async () => {
@@ -2198,7 +2208,7 @@ function filterInvList() {
       filterInvList(); updateMgrSummaryCards(); showToast('Item deleted!');
     };
 
-    row.append(info, pInp, bSt, bDel);
+    row.append(info, pInp, bSt, bEdit, bDel);
     box.appendChild(row);
   });
 }
@@ -2868,6 +2878,138 @@ async function runBulkMultiPhotoUpload(inp, statusEl, btn) {
       ? (matched + ' photos have been compressed, saved to the cloud, and are NOW LIVE on the Customer Store Page! (' + unmatched + ' filenames did not match any item name.)')
       : 'Rename your photo files to match your store item names (e.g. "amul-butter.jpg" for "Amul Butter") and upload again.'
   );
+}
+
+
+let editingProdRef = null;
+let editingProdImgData = null;
+
+function openEditProductModal(p) {
+  editingProdRef = p;
+  editingProdImgData = p.image_url || '';
+  let m = document.getElementById('martEditProdModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'martEditProdModal';
+    m.className = 'modal-bg';
+    m.innerHTML =
+      '<div class="modal" style="max-width:410px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+          '<h3 style="margin:0;color:#15803D">✏️ Edit Store Item</h3>' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="closeEditProductModal()">✕</button>' +
+        '</div>' +
+        '<div class="field"><label>Item Name *</label><input id="epName" class="input" type="text" /></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+          '<div class="field"><label>Price ₹ *</label><input id="epPrice" class="input" type="number" min="0" /></div>' +
+          '<div class="field"><label>Category</label><select id="epCat" class="input"></select></div>' +
+        '</div>' +
+        '<div class="field"><label>Product Photo (Upload / Change)</label>' +
+          '<input id="epFile" class="input" type="file" accept="image/*" onchange="handleEditProdFile(this)" />' +
+        '</div>' +
+        '<div id="epPreviewWrap" style="margin-bottom:10px;text-align:center"></div>' +
+        '<div style="display:flex;gap:8px">' +
+          '<button type="button" class="btn btn-ghost w-full" onclick="closeEditProductModal()">Cancel</button>' +
+          '<button type="button" id="epSaveBtn" class="btn btn-gold w-full" onclick="saveEditedProduct()">✓ Save Changes</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+  }
+  const catSel = document.getElementById('epCat');
+  catSel.innerHTML = '';
+  CATS.filter((c) => c !== 'All Store').forEach((c) => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.textContent = c;
+    if (c === p.category) opt.selected = true;
+    catSel.appendChild(opt);
+  });
+  document.getElementById('epName').value = p.name || '';
+  document.getElementById('epPrice').value = p.price || 0;
+  document.getElementById('epFile').value = '';
+  renderEditProdPreview();
+  m.classList.remove('hidden');
+}
+
+function closeEditProductModal() {
+  const m = document.getElementById('martEditProdModal');
+  if (m) m.classList.add('hidden');
+  editingProdRef = null;
+}
+
+function renderEditProdPreview() {
+  const wrap = document.getElementById('epPreviewWrap');
+  if (!wrap) return;
+  if (!editingProdImgData) {
+    wrap.innerHTML = '<div style="font-size:12px;color:#64748B">No photo attached to this item yet.</div>';
+    return;
+  }
+  wrap.innerHTML =
+    '<img src="' + editingProdImgData + '" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:1.5px solid #16A34A;display:block;margin:0 auto 6px" />' +
+    '<button type="button" class="btn btn-danger btn-sm" onclick="editingProdImgData=\'\';renderEditProdPreview()">🗑️ Remove Photo</button>';
+}
+
+async function handleEditProdFile(inp) {
+  const f = inp.files && inp.files[0];
+  if (!f) return;
+  const b64 = await compressCatalogThumb(f);
+  if (b64) {
+    editingProdImgData = b64;
+    renderEditProdPreview();
+  }
+}
+
+async function saveEditedProduct() {
+  if (!editingProdRef) return;
+  const newName = (document.getElementById('epName').value || '').trim();
+  const newPrice = Math.round(Number(document.getElementById('epPrice').value || 0));
+  const newCat = document.getElementById('epCat').value || editingProdRef.category;
+  if (newName.length < 2 || newPrice < 0) {
+    showToast('⚠️ Please enter valid item name and price');
+    return;
+  }
+  const btn = document.getElementById('epSaveBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+  const payload = {
+    name: newName,
+    price: newPrice,
+    category: newCat,
+    image_url: editingProdImgData || null
+  };
+
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/products?id=eq.' + encodeURIComponent(String(editingProdRef.id)), {
+      method: 'PATCH',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Update failed');
+
+    editingProdRef.name = newName;
+    editingProdRef.price = newPrice;
+    editingProdRef.category = newCat;
+    editingProdRef.image_url = editingProdImgData || '';
+
+    if (editingProdImgData) {
+      await fetch(SB_URL + '/rest/v1/store_settings?on_conflict=id', {
+        method: 'POST',
+        headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify({ id: 1, show_photos: true, updated_at: new Date().toISOString() })
+      });
+      showPhotos = true;
+    }
+
+    closeEditProductModal();
+    filterInvList();
+    showPhotoConfirmPopup(
+      '✅ Item Updated & Live!',
+      '"' + newName + '" (₹' + newPrice + ')' + (editingProdImgData ? ' along with its photo is now live on the Customer Store Page!' : ' has been updated on the Customer Store Page!')
+    );
+  } catch (e) {
+    showToast('⚠️ Error saving item: ' + (e.message || 'Try again'));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✓ Save Changes'; }
+  }
 }
 
 </script>
