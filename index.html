@@ -1019,8 +1019,8 @@ function renderGrid() {
 
     const card = el('div', 'card');
     const top = el('div');
-    if (false) {
-      if (p.image_url && String(p.image_url).startsWith('data:image/')) {
+    if (showPhotos) {
+      if (p.image_url && (String(p.image_url).startsWith('data:image/') || String(p.image_url).startsWith('http'))) {
         const img = el('img', 'card-img');
         img.src = p.image_url;
         img.alt = p.name;
