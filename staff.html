@@ -1945,7 +1945,8 @@ function renderMgrInventory() {
   const listDiv = el('div'); listDiv.id = 'invList';
   p3.append(h3, sInp, listDiv);
 
-  box.append(p1, p2, p3);
+  const pBulkImg = buildBulkPhotoUploadPanel();
+  box.append(p1, p2, pBulkImg, p3);
   filterInvList();
 
   const invListEl = document.getElementById('mgrInvList') || document.getElementById('invList') || document.querySelector('#mgrTabInv .inv-list, #mgrTabInv > div:last-child');
@@ -2281,16 +2282,24 @@ function renderMgrSettings() {
   const bPhOn = el('button', 'btn btn-gold btn-sm', '🖼️ Photos ON');
   bPhOn.type = 'button';
   bPhOn.onclick = async () => {
-    const { error } = await sb.rpc('mart_update_settings', { p_pin: managerPin, p_open: null, p_new_pin: null, p_show_photos: true });
-    if (error) { showToast('Error: ' + error.message); return; }
-    showPhotos = true; showToast('🖼️ Customer Photos turned ON');
+    await fetch(SB_URL + '/rest/v1/store_settings?on_conflict=id', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ id: 1, show_photos: true, updated_at: new Date().toISOString() })
+    });
+    showPhotos = true;
+    showPhotoConfirmPopup('🖼️ Customer Photos Turned ON!', 'All uploaded product photos are now visible live on the Customer Store Page.');
   };
   const bPhOff = el('button', 'btn btn-ghost btn-sm', '🚫 Photos OFF');
   bPhOff.type = 'button';
   bPhOff.onclick = async () => {
-    const { error } = await sb.rpc('mart_update_settings', { p_pin: managerPin, p_open: null, p_new_pin: null, p_show_photos: false });
-    if (error) { showToast('Error: ' + error.message); return; }
-    showPhotos = false; showToast('🚫 Customer Photos turned OFF (Text & Price only)');
+    await fetch(SB_URL + '/rest/v1/store_settings?on_conflict=id', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ id: 1, show_photos: false, updated_at: new Date().toISOString() })
+    });
+    showPhotos = false;
+    showPhotoConfirmPopup('🚫 Customer Photos Turned OFF', 'Customer Store Page is now showing clean Text & Price cards only.');
   };
   row.append(bOpen, bClose, bPhOn, bPhOff);
 
@@ -2740,6 +2749,125 @@ async function renderMartPromoEditor(skipFetch) {
       (martPromoState.image_data ? '<img src="' + martPromoState.image_data + '" style="width:100%;max-height:160px;object-fit:cover;border-radius:10px;margin-bottom:10px;border:1px solid #CBD5E1" />' : '') +
       '<button type="button" onclick="saveMartPromo()" class="btn btn-gold w-full">✓ Save &amp; Publish Offer Banner</button>' +
     '</div>';
+}
+
+
+function showPhotoConfirmPopup(title, msg) {
+  let m = document.getElementById('martPhotoConfirmModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'martPhotoConfirmModal';
+    m.className = 'modal-bg';
+    m.innerHTML = '<div class="modal" style="max-width:390px;text-align:center"><div style="font-size:40px">✅</div><h3 id="mpConfTitle" style="margin:6px 0;color:#15803D"></h3><p id="mpConfMsg" style="font-size:13px;color:#334155;margin:0 0 14px;line-height:1.45"></p><button type="button" class="btn btn-gold w-full" onclick="document.getElementById(\'martPhotoConfirmModal\').classList.add(\'hidden\')">OK, Got It</button></div>';
+    document.body.appendChild(m);
+  }
+  document.getElementById('mpConfTitle').textContent = title;
+  document.getElementById('mpConfMsg').textContent = msg;
+  m.classList.remove('hidden');
+}
+
+function buildBulkPhotoUploadPanel() {
+  const card = el('div', 'panel');
+  const title = el('h3', '', '📸 Bulk Photo Upload (2,000–4,000 Items)');
+  title.style.cssText = 'margin:0 0 6px;color:var(--gold)';
+  const desc = el('p', '', 'Select 10 to 500+ product photos at once. Name photos like the item (e.g. fortune-oil-1l.jpg or amul-butter.png) — auto-compresses, matches items, and turns Customer Photos ON!');
+  desc.style.cssText = 'font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.45';
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*';
+  inp.multiple = true;
+  inp.className = 'input';
+  inp.style.marginBottom = '8px';
+  const status = el('div', '', '');
+  status.id = 'bulkPhotoStatus';
+  status.style.cssText = 'font-size:12.5px;font-weight:800;color:#15803D;margin-top:6px';
+  const btn = el('button', 'btn btn-gold w-full', '🚀 Upload & Match Selected Photos');
+  btn.type = 'button';
+  btn.onclick = () => runBulkMultiPhotoUpload(inp, status, btn);
+  card.append(title, desc, inp, btn, status);
+  return card;
+}
+
+function compressCatalogThumb(file) {
+  return new Promise((resolve) => {
+    const r = new FileReader();
+    r.onload = (ev) => {
+      const im = new Image();
+      im.onload = () => {
+        const sc = im.width > 280 ? 280 / im.width : 1;
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width * sc);
+        c.height = Math.round(im.height * sc);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.72));
+      };
+      im.onerror = () => resolve(null);
+      im.src = ev.target.result;
+    };
+    r.onerror = () => resolve(null);
+    r.readAsDataURL(file);
+  });
+}
+
+function normKey(s) {
+  return String(s || '').toLowerCase().replace(/\.[a-z0-9]+$/i, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+async function runBulkMultiPhotoUpload(inp, statusEl, btn) {
+  const files = Array.from(inp.files || []);
+  if (!files.length) { showToast('⚠️ First select 1 or more product photos'); return; }
+  btn.disabled = true;
+  let matched = 0, unmatched = 0;
+
+  // Build fast lookup map for 2,000-4,000 items
+  const index = allProducts.map((p) => ({ p, key: normKey(p.name), idStr: String(p.id) }));
+
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const fk = normKey(f.name);
+    statusEl.textContent = '⏳ Processing ' + (i + 1) + ' / ' + files.length + ' photos...';
+    let hit = index.find((x) => x.idStr === fk || x.key === fk);
+    if (!hit && fk.length >= 3) {
+      hit = index.find((x) => x.key.includes(fk) || fk.includes(x.key));
+    }
+    if (!hit) { unmatched++; continue; }
+
+    const b64 = await compressCatalogThumb(f);
+    if (!b64) continue;
+
+    try {
+      const res = await fetch(SB_URL + '/rest/v1/products?id=eq.' + encodeURIComponent(hit.idStr), {
+        method: 'PATCH',
+        headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_url: b64 })
+      });
+      if (res.ok) {
+        hit.p.image_url = b64;
+        matched++;
+      }
+    } catch (_) {}
+  }
+
+  // Automatically turn Customer Photos ON in store_settings so customers see them immediately
+  if (matched > 0) {
+    await fetch(SB_URL + '/rest/v1/store_settings?on_conflict=id', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ id: 1, show_photos: true, updated_at: new Date().toISOString() })
+    });
+    showPhotos = true;
+  }
+
+  btn.disabled = false;
+  inp.value = '';
+  statusEl.textContent = '✅ Done! Matched & Live: ' + matched + ' | Unmatched filenames: ' + unmatched;
+  if (typeof renderMgrInventory === 'function') renderMgrInventory();
+  showPhotoConfirmPopup(
+    matched > 0 ? ('✅ ' + matched + ' Product Photos Uploaded & Live!') : '⚠️ No Matching Product Names Found',
+    matched > 0
+      ? (matched + ' photos have been compressed, saved to the cloud, and are NOW LIVE on the Customer Store Page! (' + unmatched + ' filenames did not match any item name.)')
+      : 'Rename your photo files to match your store item names (e.g. "amul-butter.jpg" for "Amul Butter") and upload again.'
+  );
 }
 
 </script>

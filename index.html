@@ -731,7 +731,8 @@ renderActiveBanner();
         document.getElementById('closedBanner').classList.toggle('hidden', storeOpen);
       }
       if (cfg && typeof cfg.show_photos === 'boolean') {
-        showPhotos = false;
+        showPhotos = cfg.show_photos;
+        if (typeof renderProducts === 'function') renderProducts();
       }
     } catch (e) {}
 
@@ -2830,6 +2831,24 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
 })();
 
 
+
+
+async function syncMartPhotoSetting() {
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/store_settings?id=eq.1&select=show_photos,shop_open', { headers: { apikey: SB_KEY } });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (Array.isArray(rows) && rows[0]) {
+      const nextP = Boolean(rows[0].show_photos);
+      if (nextP !== showPhotos) {
+        showPhotos = nextP;
+        if (typeof renderProducts === 'function') renderProducts();
+      }
+    }
+  } catch (_) {}
+}
+setTimeout(syncMartPhotoSetting, 500);
+setInterval(syncMartPhotoSetting, 10000);
 
 </script>
 
