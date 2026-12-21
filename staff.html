@@ -3925,6 +3925,97 @@ runBulkImport = async function() {
   }
 };
 
+
+runBulkImport = async function() {
+  const raw = (document.getElementById('bulkText')?.value || '').trim();
+  const btn = document.getElementById('bulkImportBtn');
+  if (!raw) { showToast('Paste items first!'); return; }
+
+  const lines = raw.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  if (lines.length === 0) return;
+
+  btn.disabled = true;
+  btn.style.background = '#f59e0b';
+  btn.style.color = '#111';
+  let addedItems = 0;
+  let addedVariants = 0;
+
+  try {
+    for (let i = 0; i < lines.length; i += 5) {
+      const chunk = lines.slice(i, i + 5);
+      btn.textContent = `⏳ Saving ${Math.min(i + 5, lines.length)} / ${lines.length} items...`;
+
+      await Promise.all(chunk.map(async (line) => {
+        if (line.includes('|')) {
+          const parts = line.split('|').map(s => s.trim());
+          const itemName = parts[0];
+          const catName = parts[1] || classifyItemAuto({ name: itemName }).cat;
+          const brandName = parts[2] || classifyItemAuto({ name: itemName }).brand || null;
+          const varStr = parts[3] || '';
+
+          const variants = varStr.split(',').map(v => {
+            const [vNm, vPr] = v.split(':').map(x => x.trim());
+            return { variant_name: vNm, price: Number(vPr) || 0, stock_qty: 50 };
+          }).filter(v => v.variant_name && v.price > 0);
+
+          const basePrice = variants.length > 0 ? Math.min(...variants.map(v => v.price)) : 0;
+          if (!itemName || basePrice <= 0) return;
+
+          // Use authorized RPC function to bypass RLS safely
+          const { error: rpcErr } = await sb.rpc('mart_upsert_product', {
+            p_pin: managerPin, p_id: null, p_name: itemName, p_price: basePrice,
+            p_category: catName, p_image_url: null, p_in_stock: true
+          });
+
+          if (!rpcErr) {
+            addedItems++;
+            const { data: latest } = await sb.from('products').select('id').eq('name', itemName).order('id', { ascending: false }).limit(1);
+            if (latest && latest[0]) {
+              const newId = latest[0].id;
+              await sb.from('products').update({ brand_name: brandName }).eq('id', newId);
+              if (variants.length > 0) {
+                await sb.from('product_variants').insert(variants.map(v => ({
+                  product_id: newId, variant_name: v.variant_name, price: v.price, stock_qty: v.stock_qty
+                })));
+                addedVariants += variants.length;
+              }
+            }
+          }
+        } else {
+          const m = line.match(/^(.+?)\s*[-–]\s*(\d+)$/);
+          if (m) {
+            const itemName = m[1].trim();
+            const pr = Number(m[2]);
+            const auto = classifyItemAuto({ name: itemName });
+            const { error: rpcErr } = await sb.rpc('mart_upsert_product', {
+              p_pin: managerPin, p_id: null, p_name: itemName, p_price: pr,
+              p_category: auto.cat, p_image_url: null, p_in_stock: true
+            });
+            if (!rpcErr) addedItems++;
+          }
+        }
+      }));
+    }
+
+    document.getElementById('bulkText').value = '';
+    if (typeof refreshManagerData === 'function') await refreshManagerData();
+    if (typeof renderCategories === 'function') renderCategories();
+    if (typeof resetAndRender === 'function') resetAndRender();
+
+    showBulkDoneModal(
+      '✅ Import Complete!',
+      `${addedItems} Items & ${addedVariants} Size/Pack Variants added live to your store!`
+    );
+  } catch (err) {
+    showBulkDoneModal('⚠️ Import Issue', err && err.message ? err.message : 'Error during import.');
+  } finally {
+    btn.disabled = false;
+    btn.style.background = '';
+    btn.style.color = '';
+    btn.textContent = 'Import All Valid Lines';
+  }
+};
+
 </script>
 
 </body>
