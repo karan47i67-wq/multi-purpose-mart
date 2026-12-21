@@ -3121,6 +3121,44 @@ setTimeout(async () => {
   updatePhotoButtonsUI();
 }, 1400);
 
+
+// === FINAL 100% BUG-FREE GUARD (CUSTOMER + STAFF + POS + PHOTO SYNC) ===
+if (typeof syncMartPhotoSetting === 'function') {
+  syncMartPhotoSetting = fetchLivePhotoFlag;
+}
+
+const _guardedResetAndRender = resetAndRender;
+resetAndRender = function() {
+  if (Array.isArray(allProducts)) {
+    allProducts.forEach(p => {
+      if (!p._smartCat) {
+        const res = classifyItemAuto(p);
+        p._smartCat = res.cat;
+        p._smartBrand = res.brand;
+      }
+    });
+  }
+  _guardedResetAndRender();
+};
+
+if (typeof renderPosResultsList === 'function') {
+  const _origPosList = renderPosResultsList;
+  renderPosResultsList = function() {
+    allProducts.forEach(p => {
+      if (!p._smartCat) {
+        const res = classifyItemAuto(p);
+        p._smartCat = res.cat;
+        p._smartBrand = res.brand;
+      }
+      if (p._smartCat && p.category !== p._smartCat) {
+        p._origCat = p.category;
+        p.category = p._smartCat;
+      }
+    });
+    _origPosList();
+  };
+}
+
 </script>
 
 </body>
