@@ -730,7 +730,7 @@ renderActiveBanner();
         storeOpen = cfg.mart_open;
         document.getElementById('closedBanner').classList.toggle('hidden', storeOpen);
       }
-      if (cfg && typeof cfg.show_photos === 'boolean') {
+      if (false) {
         showPhotos = cfg.show_photos;
         if (typeof renderProducts === 'function') renderProducts();
       }
@@ -2850,17 +2850,15 @@ async function syncMartPhotoSetting() {
 setTimeout(syncMartPhotoSetting, 500);
 setInterval(syncMartPhotoSetting, 10000);
 
-</script>
 
-
-<script>
-// === MULTI-PURPOSE MART: DYNAMIC CATEGORIES, BRANDS & VARIANTS ===
+// === CLEAN NO-PHOTO + DYNAMIC CATEGORIES & VARIANTS ENGINE ===
+showPhotos = false;
 let martCategories = [];
 let martVariantsMap = {};
 let activeBrandFilter = 'All';
 
 async function loadCategoriesAndVariants() {
-  if (!window.sb) return;
+  if (typeof sb === 'undefined' || !sb) return;
   try {
     const [catRes, varRes] = await Promise.all([
       sb.from('categories').select('*').order('sort_order', { ascending: true }).order('name', { ascending: true }),
@@ -2879,12 +2877,12 @@ async function loadCategoriesAndVariants() {
 }
 
 async function loadAllProductsScaled() {
-  if (!window.sb) return;
+  if (typeof sb === 'undefined' || !sb) return;
   let all = [];
   for (let start = 0; start < 6000; start += 1000) {
     const { data, error } = await sb
       .from('products')
-      .select('id, name, price, category, category_id, brand_name, image_url, in_stock')
+      .select('id, name, price, category, category_id, brand_name, in_stock')
       .order('name', { ascending: true })
       .range(start, start + 999);
     if (error || !data || data.length === 0) break;
@@ -2894,7 +2892,7 @@ async function loadAllProductsScaled() {
   if (all.length > 0) allProducts = all;
 }
 
-window.renderCategories = function() {
+renderCategories = function() {
   const bar = document.getElementById('catBar');
   if (!bar) return;
   bar.innerHTML = '';
@@ -2952,7 +2950,8 @@ window.renderCategories = function() {
   }
 };
 
-window.resetAndRender = function() {
+resetAndRender = function() {
+  showPhotos = false;
   visibleCount = 40;
   const searchEl = document.getElementById('searchInput');
   const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
@@ -2972,7 +2971,8 @@ window.resetAndRender = function() {
   });
   renderGrid();
 };
-function openVariantPicker(p, isPosMode) {
+
+function openVariantPicker(p) {
   const vars = martVariantsMap[String(p.id)] || [];
   let modal = document.getElementById('martVariantModal');
   if (!modal) {
@@ -2984,7 +2984,6 @@ function openVariantPicker(p, isPosMode) {
   modal.innerHTML = '';
   const box = document.createElement('div');
   box.style.cssText = 'background:var(--card,#161822);border:1px solid var(--gold,#f5b942);border-radius:16px;padding:18px;max-width:400px;width:100%;color:var(--text,#fff)';
-  
   const title = el('h3', '', p.name);
   title.style.cssText = 'margin:0 0 4px;color:var(--gold,#f5b942);font-size:17px';
   const sub = el('div', '', (p.brand_name ? p.brand_name + ' · ' : '') + 'Select Size / Pack Variant:');
@@ -3010,15 +3009,9 @@ function openVariantPicker(p, isPosMode) {
       const key = String(p.id) + '_var_' + v.id;
       const itemLabel = p.name + ' (' + v.variant_name + ')';
       const itemPrice = Math.round(Number(v.price));
-      if (isPosMode && typeof posCart !== 'undefined') {
-        if (!posCart[key]) posCart[key] = { id: key, name: itemLabel, price: itemPrice, qty: 0 };
-        posCart[key].qty += 1;
-        if (typeof renderMgrPos === 'function') renderMgrPos();
-      } else {
-        if (!cart[key]) cart[key] = { id: key, name: itemLabel, price: itemPrice, qty: 0 };
-        cart[key].qty += 1;
-        if (typeof updateCartBar === 'function') updateCartBar();
-      }
+      if (!cart[key]) cart[key] = { id: key, name: itemLabel, price: itemPrice, qty: 0 };
+      cart[key].qty += 1;
+      if (typeof updateCartBar === 'function') updateCartBar();
       if (typeof playSound === 'function') playSound('tap');
       modal.remove();
       showToast('Added ' + itemLabel + ' · ₹' + itemPrice);
@@ -3029,16 +3022,17 @@ function openVariantPicker(p, isPosMode) {
   const closeBtn = el('button', 'btn btn-ghost w-full', 'Cancel');
   closeBtn.type = 'button';
   closeBtn.onclick = () => modal.remove();
-
   box.append(title, sub, list, closeBtn);
   modal.appendChild(box);
 }
 
-const _origRenderGrid = window.renderGrid;
-window.renderGrid = function() {
-  _origRenderGrid();
+const _baseRenderGrid = renderGrid;
+renderGrid = function() {
+  showPhotos = false;
+  _baseRenderGrid();
   const grid = document.getElementById('productGrid');
   if (!grid) return;
+  grid.querySelectorAll('.card-img').forEach(img => img.remove());
   const slice = filteredProducts.slice(0, visibleCount);
   const cards = grid.querySelectorAll('.card');
   slice.forEach((p, idx) => {
@@ -3060,16 +3054,17 @@ window.renderGrid = function() {
         if (oldCtrl) oldCtrl.remove();
         const vBtn = el('button', 'btn btn-gold btn-sm', vars.length + ' Options ▾');
         vBtn.type = 'button';
-        vBtn.onclick = () => openVariantPicker(p, false);
+        vBtn.onclick = () => openVariantPicker(p);
         foot.appendChild(vBtn);
       }
     }
   });
 };
-const _origRenderMgrInventory = window.renderMgrInventory;
-if (typeof _origRenderMgrInventory === 'function') {
-  window.renderMgrInventory = function() {
-    _origRenderMgrInventory();
+
+if (typeof renderMgrInventory === 'function') {
+  const _baseRenderMgrInventory = renderMgrInventory;
+  renderMgrInventory = function() {
+    _baseRenderMgrInventory();
     const box = document.getElementById('tab-inventory');
     if (!box || document.getElementById('catBrandManagerPanel')) return;
 
@@ -3151,7 +3146,17 @@ if (typeof _origRenderMgrInventory === 'function') {
       vHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px';
       const addVBtn = el('button', 'btn btn-ghost btn-sm', '+ Add Variant');
       addVBtn.type = 'button';
-      addVBtn.onclick = () => addVariantRowUI();
+      addVBtn.onclick = () => {
+        const cont = document.getElementById('variantRowsContainer');
+        const r = el('div', 'var-input-row');
+        r.style.cssText = 'display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:4px;margin-bottom:6px';
+        const vName = el('input', 'input var-nm'); vName.placeholder = 'Size (1L / ₹20)';
+        const vPrice = el('input', 'input var-pr'); vPrice.type = 'number'; vPrice.placeholder = 'Rate ₹';
+        const vQty = el('input', 'input var-qt'); vQty.type = 'number'; vQty.placeholder = 'Qty'; vQty.value = '50';
+        const rm = el('button', 'btn btn-danger btn-sm', '✕'); rm.type = 'button'; rm.onclick = () => r.remove();
+        r.append(vName, vPrice, vQty, rm);
+        cont.appendChild(r);
+      };
       vHead.append(el('strong', '', '📦 Size / Pack Variants (Optional)'), addVBtn);
       const vRows = el('div'); vRows.id = 'variantRowsContainer';
       vBox.append(vHead, vRows);
@@ -3162,89 +3167,75 @@ if (typeof _origRenderMgrInventory === 'function') {
   };
 }
 
-function addVariantRowUI() {
-  const cont = document.getElementById('variantRowsContainer');
-  if (!cont) return;
-  const r = el('div', 'var-input-row');
-  r.style.cssText = 'display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:4px;margin-bottom:6px';
-  const vName = el('input', 'input var-nm'); vName.placeholder = 'Size (1L / ₹20)';
-  const vPrice = el('input', 'input var-pr'); vPrice.type = 'number'; vPrice.placeholder = 'Rate ₹';
-  const vQty = el('input', 'input var-qt'); vQty.type = 'number'; vQty.placeholder = 'Qty'; vQty.value = '50';
-  const rm = el('button', 'btn btn-danger btn-sm', '✕'); rm.type = 'button'; rm.onclick = () => r.remove();
-  r.append(vName, vPrice, vQty, rm);
-  cont.appendChild(r);
+if (typeof addSingleProduct === 'function') {
+  addSingleProduct = async function() {
+    const name = document.getElementById('newProdName').value.trim();
+    const basePrice = Math.round(Number(document.getElementById('newProdPrice').value) || 0);
+    const category = document.getElementById('newProdCat').value;
+    const brandName = (document.getElementById('newProdBrand')?.value || '').trim();
+    const btn = document.getElementById('addProdBtn');
+
+    const varRows = Array.from(document.querySelectorAll('.var-input-row')).map(row => ({
+      variant_name: row.querySelector('.var-nm').value.trim(),
+      price: Number(row.querySelector('.var-pr').value) || 0,
+      stock_qty: parseInt(row.querySelector('.var-qt').value, 10) || 0
+    })).filter(v => v.variant_name && v.price > 0);
+
+    const effectivePrice = varRows.length > 0 ? Math.min(...varRows.map(v => v.price)) : basePrice;
+    if (!name || effectivePrice < 0) { showToast('Enter valid item name & price'); return; }
+
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      const { error: addErr } = await sb.rpc('mart_upsert_product', {
+        p_pin: managerPin, p_id: null, p_name: name, p_price: effectivePrice, p_category: category, p_image_url: null, p_in_stock: true
+      });
+      if (addErr) throw addErr;
+
+      const { data: latest } = await sb.from('products').select('id').eq('name', name).order('id', { ascending: false }).limit(1);
+      if (latest && latest[0]) {
+        const newId = latest[0].id;
+        const catObj = martCategories.find(c => !c.parent_id && c.name === category);
+        await sb.from('products').update({
+          brand_name: brandName || null,
+          category_id: catObj ? catObj.id : null
+        }).eq('id', newId);
+
+        if (varRows.length > 0) {
+          await sb.from('product_variants').insert(varRows.map(v => ({
+            product_id: newId,
+            variant_name: v.variant_name,
+            price: v.price,
+            stock_qty: v.stock_qty
+          })));
+        }
+      }
+
+      document.getElementById('newProdName').value = '';
+      document.getElementById('newProdPrice').value = '';
+      if (document.getElementById('newProdBrand')) document.getElementById('newProdBrand').value = '';
+      if (document.getElementById('variantRowsContainer')) document.getElementById('variantRowsContainer').innerHTML = '';
+
+      showToast('Item & Variants Saved!');
+      await loadCategoriesAndVariants();
+      await loadAllProductsScaled();
+      refreshManagerData();
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Error saving item');
+    } finally {
+      btn.disabled = false; btn.textContent = '+ Save Item to Store';
+    }
+  };
 }
 
-window.addSingleProduct = async function() {
-  const name = document.getElementById('newProdName').value.trim();
-  const basePrice = Math.round(Number(document.getElementById('newProdPrice').value) || 0);
-  const category = document.getElementById('newProdCat').value;
-  const brandName = (document.getElementById('newProdBrand')?.value || '').trim();
-  const file = document.getElementById('newProdImg').files[0];
-  const btn = document.getElementById('addProdBtn');
-
-  const varRows = Array.from(document.querySelectorAll('.var-input-row')).map(row => ({
-    variant_name: row.querySelector('.var-nm').value.trim(),
-    price: Number(row.querySelector('.var-pr').value) || 0,
-    stock_qty: parseInt(row.querySelector('.var-qt').value, 10) || 0
-  })).filter(v => v.variant_name && v.price > 0);
-
-  const effectivePrice = varRows.length > 0 ? Math.min(...varRows.map(v => v.price)) : basePrice;
-  if (!name || effectivePrice < 0) { showToast('Enter valid item name & price'); return; }
-
-  btn.disabled = true; btn.textContent = 'Saving...';
-  try {
-    const imgBase64 = await compressImageToBase64(file);
-    const { error: addErr } = await sb.rpc('mart_upsert_product', {
-      p_pin: managerPin, p_id: null, p_name: name, p_price: effectivePrice, p_category: category, p_image_url: imgBase64, p_in_stock: true
-    });
-    if (addErr) throw addErr;
-
-    const { data: latest } = await sb.from('products').select('id').eq('name', name).order('id', { ascending: false }).limit(1);
-    if (latest && latest[0]) {
-      const newId = latest[0].id;
-      const catObj = martCategories.find(c => !c.parent_id && c.name === category);
-      await sb.from('products').update({
-        brand_name: brandName || null,
-        category_id: catObj ? catObj.id : null
-      }).eq('id', newId);
-
-      if (varRows.length > 0) {
-        await sb.from('product_variants').insert(varRows.map(v => ({
-          product_id: newId,
-          variant_name: v.variant_name,
-          price: v.price,
-          stock_qty: v.stock_qty
-        })));
-      }
-    }
-
-    document.getElementById('newProdName').value = '';
-    document.getElementById('newProdPrice').value = '';
-    if (document.getElementById('newProdBrand')) document.getElementById('newProdBrand').value = '';
-    document.getElementById('newProdImg').value = '';
-    if (document.getElementById('variantRowsContainer')) document.getElementById('variantRowsContainer').innerHTML = '';
-
-    showToast('Item & Variants Saved!');
-    await loadCategoriesAndVariants();
-    await loadAllProductsScaled();
-    refreshManagerData();
-  } catch (err) {
-    showToast(err && err.message ? err.message : 'Error saving item');
-  } finally {
-    btn.disabled = false; btn.textContent = '+ Save Item to Store';
-  }
-};
-
-window.addEventListener('load', () => {
-  setTimeout(async () => {
-    await loadCategoriesAndVariants();
-    await loadAllProductsScaled();
-    if (typeof renderCategories === 'function') renderCategories();
-    if (typeof resetAndRender === 'function') resetAndRender();
-  }, 1200);
-});
+setTimeout(async () => {
+  showPhotos = false;
+  await loadCategoriesAndVariants();
+  await loadAllProductsScaled();
+  renderCategories();
+  resetAndRender();
+}, 1500);
 
 </script>
+
 </body>
 </html>
