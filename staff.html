@@ -3425,6 +3425,50 @@ function fixCheckoutLabelsAndPhone() {
 document.addEventListener('click', () => setTimeout(fixCheckoutLabelsAndPhone, 60));
 document.addEventListener('change', () => setTimeout(fixCheckoutLabelsAndPhone, 60));
 
+
+// === STRICT OWNER-UPLOADED PHOTOS ONLY (OFF BY DEFAULT + CONFIRM POPUP) ===
+showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+
+const _strictPhotoGrid = renderGrid;
+renderGrid = function() {
+  showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+  _strictPhotoGrid();
+  const grid = document.getElementById('productGrid');
+  if (!grid) return;
+  const slice = filteredProducts.slice(0, visibleCount);
+  const cards = grid.querySelectorAll('.card');
+  slice.forEach((p, idx) => {
+    const card = cards[idx];
+    if (!card) return;
+    const imgEl = card.querySelector('.card-img');
+    const hasOwnerUpload = p.image_url && String(p.image_url).startsWith('data:image/');
+    if (!showPhotos || !hasOwnerUpload) {
+      if (imgEl) imgEl.remove();
+    }
+  });
+};
+
+// Add Confirmation Popup before turning Photos ON in Staff Settings
+document.addEventListener('click', function(e) {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const txt = btn.textContent || '';
+  if (txt.includes('Photos ON') && !btn.dataset.confirmedClick) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (confirm('🖼️ Turn ON Photos?\n\nOnly real photos manually uploaded by the owner will be shown to customers.')) {
+      localStorage.setItem('mart_photos_enabled', 'true');
+      showPhotos = true;
+      btn.dataset.confirmedClick = '1';
+      btn.click();
+      delete btn.dataset.confirmedClick;
+    }
+  } else if (txt.includes('Photos OFF')) {
+    localStorage.setItem('mart_photos_enabled', 'false');
+    showPhotos = false;
+  }
+}, true);
+
 </script>
 
 </body>
