@@ -2297,8 +2297,7 @@ function renderMgrSettings() {
       headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify({ id: 1, show_photos: true, updated_at: new Date().toISOString() })
     });
-    showPhotos = true;
-    showPhotoConfirmPopup('🖼️ Customer Photos Turned ON!', 'All uploaded product photos are now visible live on the Customer Store Page.');
+    showPhotos = true; updatePhotoButtonsUI(); resetAndRender(); showPhotoConfirmPopup('🖼️ Customer Photos Turned ON!', 'All uploaded product photos are now visible live on the Customer Store Page.');
   };
   const bPhOff = el('button', 'btn btn-ghost btn-sm', '🚫 Photos OFF');
   bPhOff.type = 'button';
@@ -2308,8 +2307,7 @@ function renderMgrSettings() {
       headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify({ id: 1, show_photos: false, updated_at: new Date().toISOString() })
     });
-    showPhotos = false;
-    showPhotoConfirmPopup('🚫 Customer Photos Turned OFF', 'Customer Store Page is now showing clean Text & Price cards only.');
+    showPhotos = false; updatePhotoButtonsUI(); resetAndRender(); showPhotoConfirmPopup('🚫 Customer Photos Turned OFF', 'Customer Store Page is now showing clean Text & Price cards only.');
   };
   row.append(bOpen, bClose, bPhOn, bPhOff);
 
@@ -3014,214 +3012,7 @@ async function saveEditedProduct() {
 
 
 
-// === ROCK-SOLID CATEGORIES, BRANDS & MULTI-VARIANTS ENGINE ===
-showPhotos = false;
-let martCategories = [];
-let martVariantsMap = {};
-let activeBrandFilter = 'All';
 
-const DEFAULT_CAT_TREE = {
-  'Biscuits & Cookies': ['Parle', 'Britannia', 'Sunfeast'],
-  'Cooking Oil & Ghee': ['Fortune', 'Saffola', 'Dhara'],
-  'Soaps & Bodywash': ['Lux', 'Dettol', 'Dove'],
-  'Chips & Snacks': ['Lays', 'Kurkure', 'Haldiram']
-};
-
-async function syncMartCatalogMeta() {
-  if (typeof sb === 'undefined' || !sb) return;
-  try {
-    const [cRes, vRes] = await Promise.all([
-      sb.from('categories').select('*').order('sort_order', { ascending: true }).order('name', { ascending: true }),
-      sb.from('product_variants').select('*').order('price', { ascending: true }).range(0, 9999)
-    ]);
-    if (cRes.data) martCategories = cRes.data;
-    if (vRes.data) {
-      martVariantsMap = {};
-      vRes.data.forEach(v => {
-        const pid = String(v.product_id);
-        if (!martVariantsMap[pid]) martVariantsMap[pid] = [];
-        martVariantsMap[pid].push(v);
-      });
-    }
-  } catch (e) { console.warn(e); }
-}
-
-function getMergedCatNames() {
-  const dbMain = martCategories.filter(c => !c.parent_id).map(c => c.name);
-  const defMain = Object.keys(DEFAULT_CAT_TREE);
-  const prodCats = (typeof allProducts !== 'undefined' ? allProducts : []).map(p => p.category).filter(Boolean);
-  return Array.from(new Set(['All Store', ...dbMain, ...defMain, ...CATS, ...prodCats]));
-}
-
-function getMergedBrandsForCat(catName) {
-  if (!catName || catName === 'All Store') return [];
-  const parentObj = martCategories.find(c => !c.parent_id && c.name === catName);
-  const dbSub = parentObj ? martCategories.filter(c => c.parent_id === parentObj.id).map(c => c.name) : [];
-  const defSub = DEFAULT_CAT_TREE[catName] || [];
-  const prodSub = (typeof allProducts !== 'undefined' ? allProducts : [])
-    .filter(p => p.category === catName && p.brand_name).map(p => p.brand_name);
-  return Array.from(new Set([...dbSub, ...defSub, ...prodSub]));
-}
-
-renderCategories = function() {
-  const bar = document.getElementById('catBar');
-  if (!bar) return;
-  bar.innerHTML = '';
-
-  getMergedCatNames().forEach((c) => {
-    const b = el('button', 'cat-pill' + (c === activeCategory ? ' active' : ''), c);
-    b.type = 'button';
-    b.onclick = () => {
-      activeCategory = c;
-      activeBrandFilter = 'All';
-      if (typeof playSound === 'function') playSound('pop');
-      renderCategories();
-      resetAndRender();
-    };
-    bar.appendChild(b);
-  });
-
-  let brandBar = document.getElementById('brandSubBar');
-  if (!brandBar) {
-    brandBar = document.createElement('div');
-    brandBar.id = 'brandSubBar';
-    brandBar.style.cssText = 'display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;margin-top:4px';
-    bar.parentNode.insertBefore(brandBar, bar.nextSibling);
-  }
-  brandBar.innerHTML = '';
-
-  const brands = getMergedBrandsForCat(activeCategory);
-  if (brands.length > 0) {
-    ['All', ...brands].forEach(br => {
-      const pill = el('button', 'btn btn-sm ' + (activeBrandFilter === br ? 'btn-gold' : 'btn-ghost'), br === 'All' ? 'All Brands' : br);
-      pill.type = 'button';
-      pill.style.cssText = 'border-radius:999px;padding:4px 12px;font-size:11px;white-space:nowrap';
-      pill.onclick = () => {
-        activeBrandFilter = br;
-        if (typeof playSound === 'function') playSound('pop');
-        renderCategories();
-        resetAndRender();
-      };
-      brandBar.appendChild(pill);
-    });
-  }
-};
-
-resetAndRender = function() {
-  visibleCount = 40;
-  const searchEl = document.getElementById('searchInput');
-  const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
-  filteredProducts = allProducts.filter((p) => {
-    if (activeCategory !== 'All Store' && p.category !== activeCategory) return false;
-    if (activeBrandFilter !== 'All' && (p.brand_name || '').toLowerCase() !== activeBrandFilter.toLowerCase()) return false;
-    if (p.in_stock === false) return false;
-    if (q) {
-      const vars = martVariantsMap[String(p.id)] || [];
-      const vMatch = vars.some(v => v.variant_name.toLowerCase().includes(q));
-      const match = (p.name || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q) || (p.brand_name || '').toLowerCase().includes(q) || vMatch;
-      if (!match) return false;
-    }
-    return true;
-  });
-  renderGrid();
-};
-
-function openVariantPicker(p, isPos) {
-  const vars = martVariantsMap[String(p.id)] || [];
-  let modal = document.getElementById('martVariantModal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'martVariantModal';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
-    document.body.appendChild(modal);
-  }
-  modal.innerHTML = '';
-  const box = document.createElement('div');
-  box.style.cssText = 'background:var(--card,#161822);border:1px solid var(--gold,#f5b942);border-radius:16px;padding:18px;max-width:400px;width:100%;color:var(--text,#fff)';
-  box.append(el('h3', '', p.name), el('div', '', 'Select Size / Pack Variant:'));
-  const list = document.createElement('div');
-  list.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0';
-
-  vars.forEach(v => {
-    const out = Number(v.stock_qty) <= 0;
-    const btn = el('button', 'btn btn-ghost');
-    btn.type = 'button'; btn.disabled = out;
-    btn.style.cssText = 'flex-direction:column;padding:10px;border-color:var(--gold,#f5b942);opacity:' + (out ? '0.45' : '1');
-    btn.append(el('strong', '', v.variant_name), el('span', '', '₹' + Math.round(Number(v.price))), el('span', '', out ? 'Out of Stock' : 'Stock: ' + v.stock_qty));
-    btn.onclick = () => {
-      const key = String(p.id) + '_var_' + v.id;
-      const lbl = p.name + ' (' + v.variant_name + ')';
-      const pr = Math.round(Number(v.price));
-      if (isPos && typeof posCart !== 'undefined') {
-        if (!posCart[key]) posCart[key] = { id: key, name: lbl, price: pr, qty: 0 };
-        posCart[key].qty += 1;
-        if (typeof renderMgrPos === 'function') renderMgrPos();
-      } else {
-        if (!cart[key]) cart[key] = { id: key, name: lbl, price: pr, qty: 0 };
-        cart[key].qty += 1;
-        if (typeof updateCartBar === 'function') updateCartBar();
-      }
-      modal.remove();
-      showToast('Added ' + lbl + ' · ₹' + pr);
-    };
-    list.appendChild(btn);
-  });
-
-  const cBtn = el('button', 'btn btn-ghost w-full', 'Cancel');
-  cBtn.type = 'button'; cBtn.onclick = () => modal.remove();
-  box.append(list, cBtn);
-  modal.appendChild(box);
-}
-
-const _origGrid = renderGrid;
-renderGrid = function() {
-  _origGrid();
-  const grid = document.getElementById('productGrid');
-  if (!grid) return;
-  const slice = filteredProducts.slice(0, visibleCount);
-  const cards = grid.querySelectorAll('.card');
-  slice.forEach((p, idx) => {
-    const card = cards[idx];
-    if (!card) return;
-    const vars = martVariantsMap[String(p.id)] || [];
-    if (p.brand_name) {
-      const catEl = card.querySelector('.card-cat');
-      if (catEl) catEl.textContent = (p.category || 'General') + ' · ' + p.brand_name;
-    }
-    if (vars.length > 0) {
-      const minP = Math.min(...vars.map(v => Math.round(Number(v.price))));
-      const maxP = Math.max(...vars.map(v => Math.round(Number(v.price))));
-      const priceEl = card.querySelector('.card-price');
-      if (priceEl) priceEl.textContent = minP === maxP ? '₹' + minP : '₹' + minP + '–₹' + maxP;
-      const foot = card.querySelector('.card-foot');
-      if (foot && p.in_stock !== false) {
-        const oldCtrl = foot.querySelector('div, button');
-        if (oldCtrl) oldCtrl.remove();
-        const vBtn = el('button', 'btn btn-gold btn-sm', vars.length + ' Options ▾');
-        vBtn.type = 'button';
-        vBtn.onclick = () => openVariantPicker(p, false);
-        foot.appendChild(vBtn);
-      }
-    }
-  });
-};
-
-// Keep syncing until sb is ready so Customer & Staff tabs ALWAYS show new categories
-let syncTries = 0;
-const syncTimer = setInterval(async () => {
-  syncTries++;
-  if (typeof sb !== 'undefined' && sb) {
-    await syncMartCatalogMeta();
-    const { data } = await sb.from('products').select('id, name, price, category, category_id, brand_name, in_stock').order('name', { ascending: true }).range(0, 4999);
-    if (data && data.length > 0) allProducts = data;
-    renderCategories();
-    resetAndRender();
-    clearInterval(syncTimer);
-  } else if (syncTries > 15) {
-    renderCategories();
-    clearInterval(syncTimer);
-  }
-}, 500);
 
 
 // === OWNER INVENTORY & POS: CATEGORY/BRAND MANAGER + MULTI-VARIANTS ===
@@ -3442,6 +3233,240 @@ document.addEventListener('click', function(e) {
   btn.classList.add('btn-clicked-flash');
   setTimeout(() => btn.classList.remove('btn-clicked-flash'), 280);
 }, true);
+
+// === A-TO-Z ZERO-HANG STORE ENGINE (INSTANT, NO LOOP LAG) ===
+let martCategories = [];
+let martVariantsMap = {};
+let activeBrandFilter = 'All';
+
+const DEFAULT_CAT_TREE = {
+  'Biscuits & Cookies': ['Parle', 'Britannia', 'Sunfeast', 'Oreo'],
+  'Cooking Oil & Ghee': ['Fortune', 'Saffola', 'Dhara', 'Ghee'],
+  'Soaps & Bodywash': ['Lux', 'Dettol', 'Lifebuoy', 'Dove'],
+  'Chips & Snacks': ['Lays', 'Kurkure', 'Haldiram', 'Balaji']
+};
+
+function classifyItemAuto(p) {
+  const nm = ' ' + String(p.name || '').toLowerCase() + ' ';
+  let cat = p.category || 'General';
+  let brand = p.brand_name || '';
+
+  if (/\b(biscuit|parle|britannia|sunfeast|oreo|marie|monaco|krackjack|good day|bourbon|rusk|cookie)\b/.test(nm)) {
+    cat = 'Biscuits & Cookies';
+    if (!brand) {
+      if (nm.includes('parle') || nm.includes('monaco') || nm.includes('krackjack')) brand = 'Parle';
+      else if (nm.includes('britannia') || nm.includes('good day') || nm.includes('marie') || nm.includes('bourbon')) brand = 'Britannia';
+      else if (nm.includes('sunfeast')) brand = 'Sunfeast';
+      else if (nm.includes('oreo')) brand = 'Oreo';
+    }
+  } else if (/\b(oil|ghee|fortune|saffola|dhara|mustard|refined|soya|sunflower|vanaspati)\b/.test(nm)) {
+    cat = 'Cooking Oil & Ghee';
+    if (!brand) {
+      if (nm.includes('fortune')) brand = 'Fortune';
+      else if (nm.includes('saffola')) brand = 'Saffola';
+      else if (nm.includes('dhara')) brand = 'Dhara';
+      else if (nm.includes('ghee')) brand = 'Ghee';
+    }
+  } else if (/\b(soap|bodywash|lux|dettol|lifebuoy|dove|pears|santoor|cinthol|vim|surf)\b/.test(nm)) {
+    cat = 'Soaps & Bodywash';
+    if (!brand) {
+      if (nm.includes('lux')) brand = 'Lux';
+      else if (nm.includes('dettol')) brand = 'Dettol';
+      else if (nm.includes('lifebuoy')) brand = 'Lifebuoy';
+      else if (nm.includes('dove')) brand = 'Dove';
+    }
+  } else if (/\b(chips|lays|kurkure|haldiram|balaji|namkeen|bhujia|nachos|puff)\b/.test(nm)) {
+    cat = 'Chips & Snacks';
+    if (!brand) {
+      if (nm.includes('lays')) brand = 'Lays';
+      else if (nm.includes('kurkure')) brand = 'Kurkure';
+      else if (nm.includes('haldiram') || nm.includes('bhujia')) brand = 'Haldiram';
+      else if (nm.includes('balaji')) brand = 'Balaji';
+    }
+  }
+  return { cat, brand };
+}
+
+function getMergedCatNames() {
+  const dbMain = martCategories.filter(c => !c.parent_id).map(c => c.name);
+  const defMain = Object.keys(DEFAULT_CAT_TREE);
+  const prodCats = (typeof allProducts !== 'undefined' ? allProducts : []).map(p => p._smartCat || p.category).filter(Boolean);
+  return Array.from(new Set(['All Store', ...defMain, ...dbMain, ...CATS, ...prodCats]));
+}
+
+function getMergedBrandsForCat(catName) {
+  if (!catName || catName === 'All Store') return [];
+  const parentObj = martCategories.find(c => !c.parent_id && c.name === catName);
+  const dbSub = parentObj ? martCategories.filter(c => c.parent_id === parentObj.id).map(c => c.name) : [];
+  const defSub = DEFAULT_CAT_TREE[catName] || [];
+  const prodSub = (typeof allProducts !== 'undefined' ? allProducts : [])
+    .filter(p => (p._smartCat || p.category) === catName && (p._smartBrand || p.brand_name))
+    .map(p => p._smartBrand || p.brand_name);
+  return Array.from(new Set([...defSub, ...dbSub, ...prodSub]));
+}
+
+async function fetchLivePhotoFlag() {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/store_settings?id=eq.1&select=show_photos', {
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }
+    });
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows[0] && typeof rows[0].show_photos === 'boolean') {
+      showPhotos = rows[0].show_photos;
+    } else {
+      showPhotos = false;
+    }
+  } catch (e) { showPhotos = false; }
+  updatePhotoButtonsUI();
+}
+
+function updatePhotoButtonsUI() {
+  document.querySelectorAll('button').forEach(b => {
+    const txt = b.textContent || '';
+    if (txt.includes('Photos ON')) {
+      b.style.background = showPhotos ? '#10b981' : 'rgba(255,255,255,0.08)';
+      b.style.color = showPhotos ? '#fff' : '#aaa';
+      b.style.borderColor = showPhotos ? '#34d399' : '#444';
+    } else if (txt.includes('Photos OFF')) {
+      b.style.background = !showPhotos ? '#ef4444' : 'rgba(255,255,255,0.08)';
+      b.style.color = !showPhotos ? '#fff' : '#aaa';
+      b.style.borderColor = !showPhotos ? '#f87171' : '#444';
+    }
+  });
+}
+
+renderCategories = function() {
+  const bar = document.getElementById('catBar');
+  if (!bar) return;
+  bar.innerHTML = '';
+
+  getMergedCatNames().forEach((c) => {
+    const isAct = c === activeCategory;
+    const b = el('button', 'cat-pill' + (isAct ? ' active' : ''), c);
+    b.type = 'button';
+    if (isAct) {
+      b.style.background = '#f5b942';
+      b.style.color = '#111';
+      b.style.fontWeight = '800';
+    }
+    b.onclick = () => {
+      activeCategory = c;
+      activeBrandFilter = 'All';
+      renderCategories();
+      resetAndRender();
+    };
+    bar.appendChild(b);
+  });
+
+  let brandBar = document.getElementById('brandSubBar');
+  if (!brandBar) {
+    brandBar = document.createElement('div');
+    brandBar.id = 'brandSubBar';
+    brandBar.style.cssText = 'display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;margin-top:4px';
+    bar.parentNode.insertBefore(brandBar, bar.nextSibling);
+  }
+  brandBar.innerHTML = '';
+
+  const brands = getMergedBrandsForCat(activeCategory);
+  if (brands.length > 0) {
+    ['All', ...brands].forEach(br => {
+      const isAct = activeBrandFilter === br;
+      const pill = el('button', 'btn btn-sm ' + (isAct ? 'btn-gold' : 'btn-ghost'), br === 'All' ? 'All Brands' : br);
+      pill.type = 'button';
+      pill.style.cssText = 'border-radius:999px;padding:4px 12px;font-size:11px;white-space:nowrap;' + (isAct ? 'background:#10b981;color:#fff;border-color:#34d399;' : '');
+      pill.onclick = () => {
+        activeBrandFilter = br;
+        renderCategories();
+        resetAndRender();
+      };
+      brandBar.appendChild(pill);
+    });
+  }
+};
+
+resetAndRender = function() {
+  visibleCount = 40;
+  const searchEl = document.getElementById('searchInput');
+  const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+  filteredProducts = allProducts.filter((p) => {
+    const pCat = p._smartCat || p.category || 'General';
+    const pBrand = p._smartBrand || p.brand_name || '';
+    if (activeCategory !== 'All Store' && pCat !== activeCategory) return false;
+    if (activeBrandFilter !== 'All' && pBrand.toLowerCase() !== activeBrandFilter.toLowerCase()) return false;
+    if (p.in_stock === false) return false;
+    if (q) {
+      const vars = martVariantsMap[String(p.id)] || [];
+      const vMatch = vars.some(v => v.variant_name.toLowerCase().includes(q));
+      const match = (p.name || '').toLowerCase().includes(q) || pCat.toLowerCase().includes(q) || pBrand.toLowerCase().includes(q) || vMatch;
+      if (!match) return false;
+    }
+    return true;
+  });
+  renderGrid();
+};
+
+const _cleanBaseGrid = renderGrid;
+renderGrid = function() {
+  _cleanBaseGrid();
+  const grid = document.getElementById('productGrid');
+  if (!grid) return;
+  const slice = filteredProducts.slice(0, visibleCount);
+  const cards = grid.querySelectorAll('.card');
+  slice.forEach((p, idx) => {
+    const card = cards[idx];
+    if (!card) return;
+    const pCat = p._smartCat || p.category || 'General';
+    const pBrand = p._smartBrand || p.brand_name || '';
+    const catEl = card.querySelector('.card-cat');
+    if (catEl) catEl.textContent = pBrand ? (pCat + ' · ' + pBrand) : pCat;
+
+    const vars = martVariantsMap[String(p.id)] || [];
+    if (vars.length > 0 && typeof openVariantPicker === 'function') {
+      const minP = Math.min(...vars.map(v => Math.round(Number(v.price))));
+      const maxP = Math.max(...vars.map(v => Math.round(Number(v.price))));
+      const priceEl = card.querySelector('.card-price');
+      if (priceEl) priceEl.textContent = minP === maxP ? '₹' + minP : '₹' + minP + '–₹' + maxP;
+      const foot = card.querySelector('.card-foot');
+      if (foot && p.in_stock !== false) {
+        const oldCtrl = foot.querySelector('div, button');
+        if (oldCtrl) oldCtrl.remove();
+        const vBtn = el('button', 'btn btn-gold btn-sm', vars.length + ' Options ▾');
+        vBtn.type = 'button';
+        vBtn.onclick = () => openVariantPicker(p, false);
+        foot.appendChild(vBtn);
+      }
+    }
+  });
+};
+
+// Run ONCE cleanly after store initializes (No 500ms lag loop!)
+setTimeout(async () => {
+  await fetchLivePhotoFlag();
+  if (typeof sb !== 'undefined' && sb) {
+    const [cRes, vRes] = await Promise.all([
+      sb.from('categories').select('*').order('sort_order', { ascending: true }),
+      sb.from('product_variants').select('*').order('price', { ascending: true }).range(0, 9999)
+    ]);
+    if (cRes.data) martCategories = cRes.data;
+    if (vRes.data) {
+      martVariantsMap = {};
+      vRes.data.forEach(v => {
+        const pid = String(v.product_id);
+        if (!martVariantsMap[pid]) martVariantsMap[pid] = [];
+        martVariantsMap[pid].push(v);
+      });
+    }
+  }
+  allProducts.forEach(p => {
+    const res = classifyItemAuto(p);
+    p._smartCat = res.cat;
+    p._smartBrand = res.brand;
+  });
+  renderCategories();
+  resetAndRender();
+  updatePhotoButtonsUI();
+}, 1400);
+
 </script>
 
 </body>
