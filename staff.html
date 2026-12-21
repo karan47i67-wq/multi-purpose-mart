@@ -3458,7 +3458,7 @@ setTimeout(async () => {
     }
   }
   allProducts.forEach(p => {
-    const res = classifyItemAuto(p);
+    const hasValidCat = p.category && Object.keys(FULL_STORE_CATEGORIES || {}).includes(p.category); const res = hasValidCat ? { cat: p.category, brand: p.brand_name || classifyItemAuto(p).brand } : classifyItemAuto(p);
     p._smartCat = res.cat;
     p._smartBrand = res.brand;
   });
@@ -3478,7 +3478,7 @@ resetAndRender = function() {
   if (Array.isArray(allProducts)) {
     allProducts.forEach(p => {
       if (!p._smartCat) {
-        const res = classifyItemAuto(p);
+        const hasValidCat = p.category && Object.keys(FULL_STORE_CATEGORIES || {}).includes(p.category); const res = hasValidCat ? { cat: p.category, brand: p.brand_name || classifyItemAuto(p).brand } : classifyItemAuto(p);
         p._smartCat = res.cat;
         p._smartBrand = res.brand;
       }
@@ -3492,7 +3492,7 @@ if (typeof renderPosResultsList === 'function') {
   renderPosResultsList = function() {
     allProducts.forEach(p => {
       if (!p._smartCat) {
-        const res = classifyItemAuto(p);
+        const hasValidCat = p.category && Object.keys(FULL_STORE_CATEGORIES || {}).includes(p.category); const res = hasValidCat ? { cat: p.category, brand: p.brand_name || classifyItemAuto(p).brand } : classifyItemAuto(p);
         p._smartCat = res.cat;
         p._smartBrand = res.brand;
       }
@@ -3532,7 +3532,7 @@ if (typeof renderMgrPos === 'function') {
   renderMgrPos = function() {
     allProducts.forEach(p => {
       if (!p._smartCat) {
-        const res = classifyItemAuto(p);
+        const hasValidCat = p.category && Object.keys(FULL_STORE_CATEGORIES || {}).includes(p.category); const res = hasValidCat ? { cat: p.category, brand: p.brand_name || classifyItemAuto(p).brand } : classifyItemAuto(p);
         p._smartCat = res.cat;
         p._smartBrand = res.brand;
       }
