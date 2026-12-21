@@ -3735,6 +3735,85 @@ renderCategories = function() {
   makeBarHorizontallyScrollable(document.getElementById('brandSubBar'));
 };
 
+
+// === UPGRADE BULK IMPORT FOR MULTI-VARIANTS (ML / GRAMS / PACKS) & BRANDS ===
+if (typeof runBulkImport === 'function') {
+  runBulkImport = async function() {
+    const raw = (document.getElementById('bulkText')?.value || '').trim();
+    const btn = document.getElementById('bulkImportBtn');
+    if (!raw) { showToast('Paste items first!'); return; }
+
+    const lines = raw.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+    if (lines.length === 0) return;
+
+    btn.disabled = true;
+    btn.textContent = 'Importing ' + lines.length + ' items...';
+    let addedCount = 0;
+
+    try {
+      for (const line of lines) {
+        // Format A: Item Name | Category | Brand | 250g:30, 500g:58, 1kg:110
+        if (line.includes('|')) {
+          const parts = line.split('|').map(s => s.trim());
+          const itemName = parts[0];
+          const catName = parts[1] || classifyItemAuto({ name: itemName }).cat;
+          const brandName = parts[2] || classifyItemAuto({ name: itemName }).brand || null;
+          const varStr = parts[3] || '';
+
+          const variants = varStr.split(',').map(v => {
+            const [vNm, vPr] = v.split(':').map(x => x.trim());
+            return { variant_name: vNm, price: Number(vPr) || 0, stock_qty: 50 };
+          }).filter(v => v.variant_name && v.price > 0);
+
+          const basePrice = variants.length > 0 ? Math.min(...variants.map(v => v.price)) : 0;
+          if (!itemName || basePrice <= 0) continue;
+
+          await sb.rpc('mart_upsert_product', {
+            p_pin: managerPin, p_id: null, p_name: itemName, p_price: basePrice,
+            p_category: catName, p_image_url: null, p_in_stock: true
+          });
+
+          const { data: latest } = await sb.from('products').select('id').eq('name', itemName).order('id', { ascending: false }).limit(1);
+          if (latest && latest[0]) {
+            const newId = latest[0].id;
+            const catObj = martCategories.find(c => !c.parent_id && c.name === catName);
+            await sb.from('products').update({ brand_name: brandName, category_id: catObj ? catObj.id : null }).eq('id', newId);
+            if (variants.length > 0) {
+              await sb.from('product_variants').insert(variants.map(v => ({
+                product_id: newId, variant_name: v.variant_name, price: v.price, stock_qty: v.stock_qty
+              })));
+            }
+          }
+          addedCount++;
+        } else {
+          // Format B: Simple "Item Name - Price"
+          const m = line.match(/^(.+?)\s*[-–]\s*(\d+)$/);
+          if (m) {
+            const itemName = m[1].trim();
+            const pr = Number(m[2]);
+            const auto = classifyItemAuto({ name: itemName });
+            await sb.rpc('mart_upsert_product', {
+              p_pin: managerPin, p_id: null, p_name: itemName, p_price: pr,
+              p_category: auto.cat, p_image_url: null, p_in_stock: true
+            });
+            addedCount++;
+          }
+        }
+      }
+
+      document.getElementById('bulkText').value = '';
+      showToast('✅ Imported ' + addedCount + ' items with variants!');
+      await syncMartCatalogMeta();
+      refreshManagerData();
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Bulk import error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Import All Valid Lines';
+    }
+  };
+}
+
 </script>
 
 </body>
