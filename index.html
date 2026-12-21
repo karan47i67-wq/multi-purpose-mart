@@ -3087,6 +3087,46 @@ renderGrid = function() {
   }
 };
 
+
+// === STORE PICKUP LABEL FIX & OPTIONAL MOBILE NUMBER ===
+function fixCheckoutLabelsAndPhone() {
+  // 1. Make phone inputs optional (remove required & update placeholder)
+  document.querySelectorAll('input[type="tel"], input[id*="Phone"], input[id*="phone"]').forEach(inp => {
+    inp.removeAttribute('required');
+    inp.required = false;
+    if (inp.placeholder && !inp.placeholder.toLowerCase().includes('optional')) {
+      inp.placeholder = inp.placeholder.replace(/\*/g, '').trim() + ' (Optional)';
+    }
+  });
+  document.querySelectorAll('label').forEach(lbl => {
+    if (lbl.textContent && lbl.textContent.toLowerCase().includes('phone')) {
+      lbl.textContent = lbl.textContent.replace(/\*/g, '').trim();
+    }
+  });
+
+  // 2. Fix "Cash on Delivery" text when Store Pickup is chosen
+  const bodyTxt = document.body.innerText || '';
+  const isPickup = Array.from(document.querySelectorAll('button, select, input[type="radio"]')).some(el => {
+    if (el.tagName === 'SELECT') return String(el.value).toLowerCase().includes('pickup');
+    if (el.type === 'radio') return el.checked && String(el.value).toLowerCase().includes('pickup');
+    return el.classList.contains('active') && String(el.textContent).toLowerCase().includes('pickup');
+  });
+
+  document.querySelectorAll('option, button, label, span, div').forEach(el => {
+    if (el.children.length === 0 && el.textContent) {
+      if (isPickup && el.textContent.includes('Cash on Delivery')) {
+        el.textContent = el.textContent.replace('Cash on Delivery', 'Pay at Store (Cash / UPI on Pickup)');
+      } else if (!isPickup && el.textContent.includes('Pay at Store (Cash / UPI on Pickup)')) {
+        el.textContent = el.textContent.replace('Pay at Store (Cash / UPI on Pickup)', 'Cash on Delivery');
+      }
+    }
+  });
+}
+
+// Watch checkout modal & delivery toggle clicks cleanly
+document.addEventListener('click', () => setTimeout(fixCheckoutLabelsAndPhone, 60));
+document.addEventListener('change', () => setTimeout(fixCheckoutLabelsAndPhone, 60));
+
 </script>
 
 </body>
