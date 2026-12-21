@@ -3411,5 +3411,38 @@ if (typeof renderMgrPos === 'function') {
 
 </script>
 
+
+<style id="martInstantBtnStyle">
+  button, .btn, .cat-pill, .qty-btn {
+    transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease !important;
+    cursor: pointer;
+  }
+  button:active, .btn:active, .cat-pill:active, .qty-btn:active {
+    transform: scale(0.94) !important;
+    box-shadow: 0 0 14px rgba(245, 185, 66, 0.65) !important;
+  }
+  .btn-clicked-flash {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    color: #ffffff !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.6) !important;
+  }
+  .cat-pill.active, .btn-gold.active {
+    background: linear-gradient(135deg, #f5b942, #d97706) !important;
+    color: #111111 !important;
+    border-color: #fde68a !important;
+    box-shadow: 0 0 12px rgba(245, 185, 66, 0.5) !important;
+  }
+</style>
+<script id="martInstantBtnScript">
+document.addEventListener('click', function(e) {
+  const btn = e.target.closest('button, .btn, .cat-pill, .qty-btn');
+  if (!btn || btn.disabled) return;
+  if (btn.classList.contains('btn-danger')) return;
+  btn.classList.add('btn-clicked-flash');
+  setTimeout(() => btn.classList.remove('btn-clicked-flash'), 280);
+}, true);
+</script>
+
 </body>
 </html>
