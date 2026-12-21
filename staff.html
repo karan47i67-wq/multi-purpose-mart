@@ -3232,6 +3232,37 @@ if (typeof runBulkImport === 'function') {
 }
 setTimeout(async () => { await syncStoreMetaSafe(); renderCategories(); resetAndRender(); }, 1200);
 
+
+// === SYNC QUICK BILL (POS) WITH AVAILABLE ITEMS, CATEGORIES & VARIANTS ===
+if (typeof renderMgrPos === 'function') {
+  const _origPosSync = renderMgrPos;
+  renderMgrPos = function() {
+    // Keep only available items in POS & map smart categories
+    const fullList = allProducts;
+    allProducts = (fullList || []).filter(p => p.in_stock !== false).map(p => {
+      if (!p._smartCat) { const r = classifyItemAuto(p); p._smartCat = r.cat; p._smartBrand = r.brand; }
+      return Object.assign({}, p, { category: p._smartCat });
+    });
+    _origPosSync();
+    allProducts = fullList;
+
+    const host = document.getElementById('tab-pos') || document.getElementById('mgrTabPos');
+    const catRow = host ? host.querySelector('div[style*="overflow-x"]') : null;
+    if (catRow) {
+      catRow.innerHTML = '';
+      ['All', ...getMergedCatNames().filter(c => c !== 'All Store')].forEach(c => {
+        const isAct = posCatFilter === c;
+        const cb = el('button', isAct ? 'btn btn-gold btn-sm' : 'btn btn-ghost btn-sm', c);
+        cb.type = 'button';
+        cb.style.cssText = 'white-space:nowrap;padding:4px 10px;font-size:11px;border-radius:999px;flex:0 0 auto;' + (isAct ? 'background:#f5b942;color:#111;font-weight:800;' : '');
+        cb.onclick = () => { posCatFilter = c; renderMgrPos(); };
+        catRow.appendChild(cb);
+      });
+      makeBarScrollable(catRow);
+    }
+  };
+}
+
 </script>
 
 </body>
