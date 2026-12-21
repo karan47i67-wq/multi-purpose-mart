@@ -3505,6 +3505,61 @@ if (typeof renderPosResultsList === 'function') {
   };
 }
 
+
+// === STOP 3-SEC GLITCH & LOCK POS CATEGORIES ===
+if (typeof refreshManagerData === 'function') {
+  const _origRefreshMgr = refreshManagerData;
+  refreshManagerData = async function(silent) {
+    if (silent) {
+      // During silent background poll, ONLY refresh orders—never reset POS or Inventory tabs!
+      if (typeof sb !== 'undefined' && sb) {
+        try {
+          const { data } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(60);
+          if (Array.isArray(data)) {
+            allOrders = data;
+            if (typeof renderMgrOrders === 'function') renderMgrOrders();
+          }
+        } catch (e) {}
+      }
+      return;
+    }
+    return _origRefreshMgr(silent);
+  };
+}
+
+if (typeof renderMgrPos === 'function') {
+  const _lockedRenderPos = renderMgrPos;
+  renderMgrPos = function() {
+    allProducts.forEach(p => {
+      if (!p._smartCat) {
+        const res = classifyItemAuto(p);
+        p._smartCat = res.cat;
+        p._smartBrand = res.brand;
+      }
+      if (p._smartCat) p.category = p._smartCat;
+    });
+    _lockedRenderPos();
+    const host = document.getElementById('tab-pos') || document.getElementById('mgrTabPos');
+    if (!host) return;
+    const catRow = host.querySelector('div[style*="overflow-x:auto"]');
+    if (catRow) {
+      catRow.innerHTML = '';
+      const cats = ['All', ...getMergedCatNames().filter(c => c !== 'All Store')];
+      cats.forEach(c => {
+        const isAct = posCatFilter === c;
+        const cb = el('button', isAct ? 'btn btn-gold btn-sm' : 'btn btn-ghost btn-sm', c);
+        cb.type = 'button';
+        cb.style.cssText = 'white-space:nowrap;padding:4px 10px;font-size:11px;border-radius:999px;' + (isAct ? 'background:#f5b942;color:#111;font-weight:800;' : '');
+        cb.onclick = () => {
+          posCatFilter = c;
+          renderMgrPos();
+        };
+        catRow.appendChild(cb);
+      });
+    }
+  };
+}
+
 </script>
 
 </body>
