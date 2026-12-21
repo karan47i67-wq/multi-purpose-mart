@@ -3171,6 +3171,90 @@ document.addEventListener('click', function(e) {
   }
 }, true);
 
+
+// === 1. CROSS-DEVICE PHOTO SYNC (OWNER SETTINGS -> CUSTOMER PHONE) ===
+(async function syncOwnerPhotoChoice() {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/store_settings?id=eq.1&select=show_photos', {
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }
+    });
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows[0] && typeof rows[0].show_photos === 'boolean') {
+      showPhotos = rows[0].show_photos;
+      localStorage.setItem('mart_photos_enabled', String(showPhotos));
+      if (typeof resetAndRender === 'function') resetAndRender();
+    }
+  } catch (e) {}
+})();
+
+// === 2. OWNER CATEGORY & BRAND SAFE ADD / DELETE PANEL IN INVENTORY ===
+if (typeof renderMgrInventory === 'function') {
+  const _auditMgrInv = renderMgrInventory;
+  renderMgrInventory = function() {
+    _auditMgrInv();
+    const box = document.getElementById('tab-inventory');
+    if (!box || document.getElementById('catBrandManagerPanel')) return;
+
+    const cbPanel = el('div', 'panel');
+    cbPanel.id = 'catBrandManagerPanel';
+    cbPanel.style.borderColor = 'var(--gold)';
+    const cbTitle = el('h3', '', '🗂️ Manage Categories & Brands (Safe Add / Delete)');
+    cbTitle.style.cssText = 'margin:0 0 8px;color:var(--gold)';
+
+    const addRow = el('div');
+    addRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:10px';
+    const newCatInp = el('input', 'input'); newCatInp.id = 'mgrNewCatName'; newCatInp.placeholder = 'New Category or Brand...';
+    const parentSel = el('select', 'input'); parentSel.id = 'mgrParentCatSel';
+    parentSel.appendChild(el('option', '', '-- Main Category --'));
+    martCategories.filter(c => !c.parent_id).forEach(c => {
+      const opt = el('option', '', 'Under: ' + c.name);
+      opt.value = c.id;
+      parentSel.appendChild(opt);
+    });
+    const addCbBtn = el('button', 'btn btn-gold btn-sm', '+ Add');
+    addCbBtn.type = 'button';
+    addCbBtn.onclick = async () => {
+      const nm = newCatInp.value.trim();
+      const pid = parentSel.value === '-- Main Category --' ? null : parentSel.value;
+      if (!nm) { showToast('Enter category or brand name'); return; }
+      const { error } = await sb.from('categories').insert({ name: nm, parent_id: pid });
+      if (error) { showToast(error.message); return; }
+      newCatInp.value = '';
+      showToast('Added: ' + nm);
+      await syncStoreMetaSafe();
+      renderCategories();
+      renderMgrInventory();
+    };
+    addRow.append(newCatInp, parentSel, addCbBtn);
+
+    const pillsWrap = el('div');
+    pillsWrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;max-height:130px;overflow-y:auto';
+    martCategories.forEach(c => {
+      const parentObj = c.parent_id ? martCategories.find(x => x.id === c.parent_id) : null;
+      const label = parentObj ? (parentObj.name + ' → ' + c.name) : ('📁 ' + c.name);
+      const chip = el('div');
+      chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.06);border:1px solid var(--border);padding:4px 8px;border-radius:999px;font-size:11px';
+      const delX = el('button', '', '✕');
+      delX.type = 'button';
+      delX.style.cssText = 'background:none;border:none;color:#ff5c5c;font-weight:900;cursor:pointer;padding:0 2px';
+      delX.onclick = async () => {
+        if (!confirm('Safely delete "' + c.name + '"? Products inside stay safe.')) return;
+        const { error } = await sb.from('categories').delete().eq('id', c.id);
+        if (error) { showToast(error.message); return; }
+        showToast('Deleted: ' + c.name);
+        await syncStoreMetaSafe();
+        renderCategories();
+        renderMgrInventory();
+      };
+      chip.append(el('span', '', label), delX);
+      pillsWrap.appendChild(chip);
+    });
+
+    cbPanel.append(cbTitle, addRow, pillsWrap);
+    box.insertBefore(cbPanel, box.firstChild);
+  };
+}
+
 </script>
 
 </body>
