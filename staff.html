@@ -3346,6 +3346,45 @@ renderGrid = function() {
   }
 };
 
+
+// === ADD LEFT/RIGHT SCROLL ARROWS & TRACKPAD WHEEL SCROLL TO POS CATEGORIES ===
+const _arrowPos = renderMgrPos;
+if (typeof _arrowPos === 'function') {
+  renderMgrPos = function() {
+    _arrowPos();
+    const host = document.getElementById('tab-pos') || document.getElementById('mgrTabPos');
+    const catRow = host ? host.querySelector('div[style*="overflow-x"]') : null;
+    if (!catRow || catRow.parentNode.id === 'posCatArrowWrap') return;
+
+    // Enable smooth mouse-wheel / trackpad horizontal scroll
+    catRow.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        catRow.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    const wrap = document.createElement('div');
+    wrap.id = 'posCatArrowWrap';
+    wrap.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:8px;width:100%';
+
+    const bL = el('button', 'btn btn-ghost btn-sm', '◀');
+    bL.type = 'button';
+    bL.style.cssText = 'padding:5px 10px;flex:0 0 auto;font-weight:900;border-color:var(--gold)';
+    bL.onclick = () => catRow.scrollBy({ left: -220, behavior: 'smooth' });
+
+    const bR = el('button', 'btn btn-ghost btn-sm', '▶');
+    bR.type = 'button';
+    bR.style.cssText = 'padding:5px 10px;flex:0 0 auto;font-weight:900;border-color:var(--gold)';
+    bR.onclick = () => catRow.scrollBy({ left: 220, behavior: 'smooth' });
+
+    catRow.style.flex = '1';
+    catRow.style.marginBottom = '0';
+    catRow.parentNode.insertBefore(wrap, catRow);
+    wrap.append(bL, catRow, bR);
+  };
+}
+
 </script>
 
 </body>
