@@ -3311,6 +3311,84 @@ classifyItemAuto = function(p) {
   return { cat, brand };
 };
 
+
+// === PERMANENT PHOTO OFF DEFAULT + SMOOTH LEFT/RIGHT CATEGORY SCROLL ===
+showPhotos = false;
+if (localStorage.getItem('mart_photos_enabled') === 'true') {
+  showPhotos = true;
+} else {
+  showPhotos = false;
+  lockedPhotoState = false;
+}
+
+fetchLivePhotoFlag = async function() {
+  const localPref = localStorage.getItem('mart_photos_enabled');
+  if (localPref === 'true' || localPref === 'false') {
+    showPhotos = (localPref === 'true');
+    lockedPhotoState = showPhotos;
+  }
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/store_settings?id=eq.1&select=show_photos', {
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }
+    });
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows[0] && typeof rows[0].show_photos === 'boolean') {
+      showPhotos = rows[0].show_photos;
+      lockedPhotoState = showPhotos;
+      localStorage.setItem('mart_photos_enabled', String(showPhotos));
+    }
+  } catch (e) {}
+  if (typeof updatePhotoButtonsUI === 'function') updatePhotoButtonsUI();
+};
+
+// Fix Horizontal Left/Right Scroll on POS Category Bar & Main Category Bar
+function makeBarHorizontallyScrollable(barEl) {
+  if (!barEl) return;
+  barEl.style.cssText = 'display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:6px 4px;margin-bottom:6px;scrollbar-width:thin;max-width:100%';
+  Array.from(barEl.children).forEach(btn => {
+    btn.style.flex = '0 0 auto';
+    btn.style.whiteSpace = 'nowrap';
+  });
+}
+
+const _scrollWrappedPos = renderMgrPos;
+if (typeof _scrollWrappedPos === 'function') {
+  renderMgrPos = function() {
+    _scrollWrappedPos();
+    const host = document.getElementById('tab-pos') || document.getElementById('mgrTabPos');
+    if (!host) return;
+    const catRow = host.querySelector('div[style*="overflow-x"]');
+    if (catRow) {
+      makeBarHorizontallyScrollable(catRow);
+      // Add Left/Right Scroll Buttons if not already added
+      if (!host.querySelector('#posCatScrollWrap')) {
+        const wrap = document.createElement('div');
+        wrap.id = 'posCatScrollWrap';
+        wrap.style.cssText = 'display:flex;align-items:center;gap:4px;margin-bottom:6px';
+        const bLeft = el('button', 'btn btn-ghost btn-sm', '◀');
+        bLeft.type = 'button';
+        bLeft.style.cssText = 'padding:4px 8px;flex:0 0 auto;font-weight:900';
+        bLeft.onclick = () => { catRow.scrollBy({ left: -180, behavior: 'smooth' }); };
+
+        const bRight = el('button', 'btn btn-ghost btn-sm', '▶');
+        bRight.type = 'button';
+        bRight.style.cssText = 'padding:4px 8px;flex:0 0 auto;font-weight:900';
+        bRight.onclick = () => { catRow.scrollBy({ left: 180, behavior: 'smooth' }); };
+
+        catRow.parentNode.insertBefore(wrap, catRow);
+        wrap.append(bLeft, catRow, bRight);
+      }
+    }
+  };
+}
+
+const _scrollWrappedCats = renderCategories;
+renderCategories = function() {
+  _scrollWrappedCats();
+  makeBarHorizontallyScrollable(document.getElementById('catBar'));
+  makeBarHorizontallyScrollable(document.getElementById('brandSubBar'));
+};
+
 </script>
 
 </body>
