@@ -3049,7 +3049,7 @@ if (typeof renderMgrInventory === 'function') {
       if (error) { showToast(error.message); return; }
       newCatInp.value = '';
       showToast('Added: ' + nm);
-      await syncMartCatalogMeta();
+      if (typeof syncMartCatalogMeta === "function") await syncMartCatalogMeta();
       renderCategories();
       renderMgrInventory();
     };
@@ -3070,7 +3070,7 @@ if (typeof renderMgrInventory === 'function') {
         const { error } = await sb.from('categories').delete().eq('id', c.id);
         if (error) { showToast(error.message); return; }
         showToast('Deleted: ' + c.name);
-        await syncMartCatalogMeta();
+        if (typeof syncMartCatalogMeta === "function") await syncMartCatalogMeta();
         renderCategories();
         renderMgrInventory();
       };
@@ -3169,7 +3169,7 @@ if (typeof addSingleProduct === 'function') {
       if (document.getElementById('variantRowsContainer')) document.getElementById('variantRowsContainer').innerHTML = '';
 
       showToast('Item & Variants Saved!');
-      await syncMartCatalogMeta();
+      if (typeof syncMartCatalogMeta === "function") await syncMartCatalogMeta();
       refreshManagerData();
     } catch (err) {
       showToast(err && err.message ? err.message : 'Error saving item');
@@ -3803,7 +3803,7 @@ if (typeof runBulkImport === 'function') {
 
       document.getElementById('bulkText').value = '';
       showToast('✅ Imported ' + addedCount + ' items with variants!');
-      await syncMartCatalogMeta();
+      if (typeof syncMartCatalogMeta === "function") await syncMartCatalogMeta();
       refreshManagerData();
     } catch (err) {
       showToast(err && err.message ? err.message : 'Bulk import error');
@@ -3906,7 +3906,7 @@ runBulkImport = async function() {
     }
 
     document.getElementById('bulkText').value = '';
-    await syncMartCatalogMeta();
+    if (typeof syncMartCatalogMeta === "function") await syncMartCatalogMeta();
     await refreshManagerData();
     renderCategories();
     resetAndRender();
