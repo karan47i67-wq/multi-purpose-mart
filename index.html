@@ -3214,6 +3214,103 @@ if (typeof renderMgrPos === 'function') {
   };
 }
 
+
+// === A-TO-Z MULTI-PURPOSE STORE: FULL CATEGORIES, BRANDS & EXACT PHOTOS ===
+const FULL_STORE_CATEGORIES = {
+  'Biscuits & Cookies': ['Parle', 'Britannia', 'Sunfeast', 'Oreo', 'McVities'],
+  'Cooking Oil & Ghee': ['Fortune', 'Saffola', 'Dhara', 'Dalda', 'Amul / Verka Ghee'],
+  'Soaps & Bodywash': ['Lux', 'Dettol', 'Lifebuoy', 'Dove', 'Pears', 'Santoor', 'Cinthol'],
+  'Chips & Snacks': ['Lays', 'Kurkure', 'Haldiram', 'Balaji', 'Bingo', 'Uncle Chipps'],
+  'Atta, Rice & Dal': ['Aashirvaad', 'India Gate', 'Fortune Atta', 'Daawat', 'Loose Staples'],
+  'Tea, Coffee & Milk': ['Tata Tea', 'Red Label', 'Taj Mahal', 'Nescafe', 'Bru', 'Amul'],
+  'Cold Drinks & Juices': ['Coca-Cola', 'Pepsi', 'Sprite', 'Thums Up', 'Real Juice', 'Frooti', 'Sting'],
+  'Masala & Spices': ['MDH', 'Everest', 'Catch', 'Tata Sampann'],
+  'Shampoo & Hair Oil': ['Clinic Plus', 'Dove', 'Sunsilk', 'Head & Shoulders', 'Parachute', 'Dabur Amla'],
+  'Toothpaste & Oral Care': ['Colgate', 'Pepsodent', 'CloseUp', 'Sensodyne', 'Dabur Red'],
+  'Detergent & Cleaning': ['Surf Excel', 'Tide', 'Ariel', 'Rin', 'Vim', 'Harpic', 'Lizol'],
+  'Sauces, Noodles & Jam': ['Maggi', 'Yippee', 'Kissan', 'Chings'],
+  'Baby Care & Diapers': ['Pampers', 'MamyPoko', 'Johnson Baby', 'Cerelac'],
+  'Stationery & Books': ['Classmate', 'Camlin', 'Reynolds', 'Cello', 'Natraj'],
+  'Cosmetics & Grooming': ['Lakme', 'Nivea', 'Ponds', 'Garnier', 'Himalaya', 'Gillette'],
+  'Gifts, Toys & General': ['Toys', 'Gift Packs', 'Household', 'General']
+};
+
+// Stop random/wrong Wikimedia fallback photos completely
+if (typeof getDirectPhotoForProduct === 'function') {
+  getDirectPhotoForProduct = function() { return null; };
+}
+
+getMergedCatNames = function() {
+  const dbMain = (typeof martCategories !== 'undefined' ? martCategories : []).filter(c => !c.parent_id).map(c => c.name);
+  const fullMain = Object.keys(FULL_STORE_CATEGORIES);
+  const prodCats = (typeof allProducts !== 'undefined' ? allProducts : []).map(p => p._smartCat || p.category).filter(Boolean);
+  return Array.from(new Set(['All Store', ...fullMain, ...dbMain, ...prodCats]));
+};
+
+getMergedBrandsForCat = function(catName) {
+  if (!catName || catName === 'All Store') return [];
+  const parentObj = (typeof martCategories !== 'undefined' ? martCategories : []).find(c => !c.parent_id && c.name === catName);
+  const dbSub = parentObj ? martCategories.filter(c => c.parent_id === parentObj.id).map(c => c.name) : [];
+  const defSub = FULL_STORE_CATEGORIES[catName] || [];
+  const prodSub = (typeof allProducts !== 'undefined' ? allProducts : [])
+    .filter(p => (p._smartCat || p.category) === catName && (p._smartBrand || p.brand_name))
+    .map(p => p._smartBrand || p.brand_name);
+  return Array.from(new Set([...defSub, ...dbSub, ...prodSub]));
+};
+
+// Lock photo state so background polls NEVER hide photos after 2-3 seconds
+let lockedPhotoState = null;
+
+fetchLivePhotoFlag = async function() {
+  if (lockedPhotoState !== null) {
+    showPhotos = lockedPhotoState;
+    if (typeof updatePhotoButtonsUI === 'function') updatePhotoButtonsUI();
+    return;
+  }
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/store_settings?id=eq.1&select=show_photos', {
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }
+    });
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows[0] && typeof rows[0].show_photos === 'boolean') {
+      showPhotos = rows[0].show_photos;
+      lockedPhotoState = showPhotos;
+    }
+  } catch (e) {}
+  if (typeof updatePhotoButtonsUI === 'function') updatePhotoButtonsUI();
+};
+
+// Enhanced Auto-Classifier for all 16 Multi-Purpose Store Categories
+classifyItemAuto = function(p) {
+  const nm = ' ' + String(p.name || '').toLowerCase() + ' ';
+  let cat = p.category || 'Gifts, Toys & General';
+  let brand = p.brand_name || '';
+
+  if (/\b(biscuit|parle|britannia|sunfeast|oreo|marie|monaco|krackjack|good day|bourbon|rusk|cookie|mcvities)\b/.test(nm)) cat = 'Biscuits & Cookies';
+  else if (/\b(oil|ghee|fortune|saffola|dhara|dalda|mustard|refined|soya|sunflower|vanaspati)\b/.test(nm)) cat = 'Cooking Oil & Ghee';
+  else if (/\b(soap|bodywash|lux|dettol|lifebuoy|dove|pears|santoor|cinthol)\b/.test(nm)) cat = 'Soaps & Bodywash';
+  else if (/\b(chips|lays|kurkure|haldiram|balaji|bingo|namkeen|bhujia|nachos|puff)\b/.test(nm)) cat = 'Chips & Snacks';
+  else if (/\b(atta|rice|dal|aashirvaad|india gate|daawat|besan|maida|suji|sugar|salt|chawal|moong|chana)\b/.test(nm)) cat = 'Atta, Rice & Dal';
+  else if (/\b(tea|coffee|milk|tata tea|red label|taj mahal|nescafe|bru|amul|verka|chai)\b/.test(nm)) cat = 'Tea, Coffee & Milk';
+  else if (/\b(coca|cola|pepsi|sprite|thums up|juice|real|frooti|sting|maaza|limca|fanta|dew|soda|water)\b/.test(nm)) cat = 'Cold Drinks & Juices';
+  else if (/\b(masala|spice|mdh|everest|catch|haldi|mirch|jeera|dhania|garam masala)\b/.test(nm)) cat = 'Masala & Spices';
+  else if (/\b(shampoo|hair oil|clinic plus|sunsilk|head & shoulders|parachute|dabur amla|conditioner)\b/.test(nm)) cat = 'Shampoo & Hair Oil';
+  else if (/\b(toothpaste|brush|colgate|pepsodent|closeup|sensodyne|dabur red|mouthwash)\b/.test(nm)) cat = 'Toothpaste & Oral Care';
+  else if (/\b(surf|tide|ariel|rin|vim|harpic|lizol|detergent|wheel|ghadi|phenyl|cleaner)\b/.test(nm)) cat = 'Detergent & Cleaning';
+  else if (/\b(maggi|yippee|noodles|sauce|ketchup|kissan|jam|chings|pasta|macaroni)\b/.test(nm)) cat = 'Sauces, Noodles & Jam';
+  else if (/\b(pampers|mamypoko|diaper|cerelac|johnson|baby)\b/.test(nm)) cat = 'Baby Care & Diapers';
+  else if (/\b(notebook|pen|pencil|classmate|camlin|reynolds|cello|natraj|eraser|register|copy|book)\b/.test(nm)) cat = 'Stationery & Books';
+  else if (/\b(lakme|nivea|ponds|garnier|himalaya|gillette|cream|lotion|face wash|powder|razor)\b/.test(nm)) cat = 'Cosmetics & Grooming';
+
+  const brandList = FULL_STORE_CATEGORIES[cat] || [];
+  if (!brand) {
+    for (const b of brandList) {
+      if (nm.includes(b.toLowerCase().split(' ')[0])) { brand = b; break; }
+    }
+  }
+  return { cat, brand };
+};
+
 </script>
 
 </body>
