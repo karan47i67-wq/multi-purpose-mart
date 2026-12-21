@@ -3263,6 +3263,72 @@ if (typeof renderMgrPos === 'function') {
   };
 }
 
+
+// === ENABLE VARIANT PICKER IN QUICK BILL (POS) ===
+if (typeof renderPosResultsList === 'function') {
+  const _basePosResults = renderPosResultsList;
+  renderPosResultsList = function() {
+    _basePosResults();
+    const list = document.getElementById('posResultsList');
+    if (!list) return;
+    Array.from(list.children).forEach(row => {
+      const btn = row.querySelector('button');
+      if (!btn) return;
+      const rowText = row.textContent || '';
+      const prod = (allProducts || []).find(p => rowText.includes(p.name));
+      if (prod) {
+        const vars = martVariantsMap[String(prod.id)] || [];
+        if (vars.length > 0) {
+          btn.textContent = vars.length + ' Options ▾';
+          btn.style.background = '#f5b942';
+          btn.style.color = '#111';
+          btn.onclick = (e) => {
+            e.preventDefault();
+            openVariantPickerForPos(prod);
+          };
+        }
+      }
+    });
+  };
+}
+
+function openVariantPickerForPos(p) {
+  const vars = martVariantsMap[String(p.id)] || [];
+  let modal = document.getElementById('martVariantModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'martVariantModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.84);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = '';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:var(--card,#161822);border:1px solid var(--gold,#f5b942);border-radius:16px;padding:18px;max-width:400px;width:100%;color:var(--text,#fff)';
+  box.append(el('h3', '', p.name + ' (POS)'), el('div', '', 'Select Size / Pack:'));
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0';
+  vars.forEach(v => {
+    const btn = el('button', 'btn btn-ghost');
+    btn.type = 'button';
+    btn.style.cssText = 'flex-direction:column;padding:10px;border-color:var(--gold,#f5b942)';
+    btn.append(el('strong', '', v.variant_name), el('span', '', '₹' + Math.round(Number(v.price))));
+    btn.onclick = () => {
+      const key = String(p.id) + '_var_' + v.id;
+      const lbl = p.name + ' (' + v.variant_name + ')';
+      const pr = Math.round(Number(v.price));
+      if (!posCart[key]) posCart[key] = { id: key, name: lbl, price: pr, qty: 0 };
+      posCart[key].qty += 1;
+      modal.remove();
+      renderMgrPos();
+    };
+    grid.appendChild(btn);
+  });
+  const cBtn = el('button', 'btn btn-ghost w-full', 'Cancel');
+  cBtn.type = 'button'; cBtn.onclick = () => modal.remove();
+  box.append(grid, cBtn);
+  modal.appendChild(box);
+}
+
 </script>
 
 </body>
