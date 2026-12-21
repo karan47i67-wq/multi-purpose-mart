@@ -3226,6 +3226,192 @@ const syncTimer = setInterval(async () => {
   }
 }, 500);
 
+
+// === OWNER INVENTORY & POS: CATEGORY/BRAND MANAGER + MULTI-VARIANTS ===
+if (typeof renderMgrInventory === 'function') {
+  const _origMgrInv = renderMgrInventory;
+  renderMgrInventory = function() {
+    _origMgrInv();
+    const box = document.getElementById('tab-inventory');
+    if (!box || document.getElementById('catBrandManagerPanel')) return;
+
+    const cbPanel = el('div', 'panel');
+    cbPanel.id = 'catBrandManagerPanel';
+    cbPanel.style.borderColor = 'var(--gold)';
+    const cbTitle = el('h3', '', '🗂️ Manage Categories & Brands (Safe Add / Delete)');
+    cbTitle.style.cssText = 'margin:0 0 8px;color:var(--gold)';
+
+    const addRow = el('div');
+    addRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:10px';
+    const newCatInp = el('input', 'input'); newCatInp.id = 'mgrNewCatName'; newCatInp.placeholder = 'New Category or Brand...';
+    const parentSel = el('select', 'input'); parentSel.id = 'mgrParentCatSel';
+    parentSel.appendChild(el('option', '', '-- Main Category --'));
+    martCategories.filter(c => !c.parent_id).forEach(c => {
+      const opt = el('option', '', 'Under: ' + c.name);
+      opt.value = c.id;
+      parentSel.appendChild(opt);
+    });
+    const addCbBtn = el('button', 'btn btn-gold btn-sm', '+ Add');
+    addCbBtn.type = 'button';
+    addCbBtn.onclick = async () => {
+      const nm = newCatInp.value.trim();
+      const pid = parentSel.value === '-- Main Category --' ? null : parentSel.value;
+      if (!nm) { showToast('Enter category or brand name'); return; }
+      const { error } = await sb.from('categories').insert({ name: nm, parent_id: pid });
+      if (error) { showToast(error.message); return; }
+      newCatInp.value = '';
+      showToast('Added: ' + nm);
+      await syncMartCatalogMeta();
+      renderCategories();
+      renderMgrInventory();
+    };
+    addRow.append(newCatInp, parentSel, addCbBtn);
+
+    const pillsWrap = el('div');
+    pillsWrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow-y:auto';
+    martCategories.forEach(c => {
+      const parentObj = c.parent_id ? martCategories.find(x => x.id === c.parent_id) : null;
+      const label = parentObj ? (parentObj.name + ' → ' + c.name) : ('📁 ' + c.name);
+      const chip = el('div');
+      chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.06);border:1px solid var(--border);padding:4px 8px;border-radius:999px;font-size:11px';
+      const delX = el('button', '', '✕');
+      delX.type = 'button';
+      delX.style.cssText = 'background:none;border:none;color:#ff5c5c;font-weight:900;cursor:pointer;padding:0 2px';
+      delX.onclick = async () => {
+        if (!confirm('Safely delete "' + c.name + '"? Products inside stay safe.')) return;
+        const { error } = await sb.from('categories').delete().eq('id', c.id);
+        if (error) { showToast(error.message); return; }
+        showToast('Deleted: ' + c.name);
+        await syncMartCatalogMeta();
+        renderCategories();
+        renderMgrInventory();
+      };
+      chip.append(el('span', '', label), delX);
+      pillsWrap.appendChild(chip);
+    });
+
+    cbPanel.append(cbTitle, addRow, pillsWrap);
+    box.insertBefore(cbPanel, box.firstChild);
+
+    const addBtn = document.getElementById('addProdBtn');
+    const catSel = document.getElementById('newProdCat');
+    if (catSel) {
+      catSel.innerHTML = '';
+      getMergedCatNames().filter(c => c !== 'All Store').forEach(c => catSel.appendChild(el('option', '', c)));
+    }
+    if (addBtn && !document.getElementById('variantBuilderBox')) {
+      const brandField = el('div', 'field');
+      const brandInp = el('input', 'input'); brandInp.id = 'newProdBrand'; brandInp.placeholder = 'e.g. Parle, Fortune, Lays, Lux';
+      brandField.append(el('label', '', 'Brand Name (Optional)'), brandInp);
+
+      const vBox = el('div');
+      vBox.id = 'variantBuilderBox';
+      vBox.style.cssText = 'background:rgba(245,185,66,0.06);border:1px dashed var(--gold);border-radius:10px;padding:10px;margin-bottom:10px';
+      const vHead = el('div');
+      vHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px';
+      const addVBtn = el('button', 'btn btn-ghost btn-sm', '+ Add Variant');
+      addVBtn.type = 'button';
+      addVBtn.onclick = () => {
+        const cont = document.getElementById('variantRowsContainer');
+        const r = el('div', 'var-input-row');
+        r.style.cssText = 'display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:4px;margin-bottom:6px';
+        const vName = el('input', 'input var-nm'); vName.placeholder = 'Size (1L / ₹20)';
+        const vPrice = el('input', 'input var-pr'); vPrice.type = 'number'; vPrice.placeholder = 'Rate ₹';
+        const vQty = el('input', 'input var-qt'); vQty.type = 'number'; vQty.placeholder = 'Qty'; vQty.value = '50';
+        const rm = el('button', 'btn btn-danger btn-sm', '✕'); rm.type = 'button'; rm.onclick = () => r.remove();
+        r.append(vName, vPrice, vQty, rm);
+        cont.appendChild(r);
+      };
+      vHead.append(el('strong', '', '📦 Size / Pack Variants (Optional)'), addVBtn);
+      const vRows = el('div'); vRows.id = 'variantRowsContainer';
+      vBox.append(vHead, vRows);
+
+      addBtn.parentNode.insertBefore(brandField, addBtn);
+      addBtn.parentNode.insertBefore(vBox, addBtn);
+    }
+  };
+}
+
+if (typeof addSingleProduct === 'function') {
+  addSingleProduct = async function() {
+    const name = document.getElementById('newProdName').value.trim();
+    const basePrice = Math.round(Number(document.getElementById('newProdPrice').value) || 0);
+    const category = document.getElementById('newProdCat').value;
+    const brandName = (document.getElementById('newProdBrand')?.value || '').trim();
+    const btn = document.getElementById('addProdBtn');
+
+    const varRows = Array.from(document.querySelectorAll('.var-input-row')).map(row => ({
+      variant_name: row.querySelector('.var-nm').value.trim(),
+      price: Number(row.querySelector('.var-pr').value) || 0,
+      stock_qty: parseInt(row.querySelector('.var-qt').value, 10) || 0
+    })).filter(v => v.variant_name && v.price > 0);
+
+    const effectivePrice = varRows.length > 0 ? Math.min(...varRows.map(v => v.price)) : basePrice;
+    if (!name || effectivePrice < 0) { showToast('Enter valid item name & price'); return; }
+
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      const { error: addErr } = await sb.rpc('mart_upsert_product', {
+        p_pin: managerPin, p_id: null, p_name: name, p_price: effectivePrice, p_category: category, p_image_url: null, p_in_stock: true
+      });
+      if (addErr) throw addErr;
+
+      const { data: latest } = await sb.from('products').select('id').eq('name', name).order('id', { ascending: false }).limit(1);
+      if (latest && latest[0]) {
+        const newId = latest[0].id;
+        const catObj = martCategories.find(c => !c.parent_id && c.name === category);
+        await sb.from('products').update({
+          brand_name: brandName || null,
+          category_id: catObj ? catObj.id : null
+        }).eq('id', newId);
+
+        if (varRows.length > 0) {
+          await sb.from('product_variants').insert(varRows.map(v => ({
+            product_id: newId,
+            variant_name: v.variant_name,
+            price: v.price,
+            stock_qty: v.stock_qty
+          })));
+        }
+      }
+
+      document.getElementById('newProdName').value = '';
+      document.getElementById('newProdPrice').value = '';
+      if (document.getElementById('newProdBrand')) document.getElementById('newProdBrand').value = '';
+      if (document.getElementById('variantRowsContainer')) document.getElementById('variantRowsContainer').innerHTML = '';
+
+      showToast('Item & Variants Saved!');
+      await syncMartCatalogMeta();
+      refreshManagerData();
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Error saving item');
+    } finally {
+      btn.disabled = false; btn.textContent = '+ Save Item to Store';
+    }
+  };
+}
+
+if (typeof renderMgrPos === 'function') {
+  const _origPos = renderMgrPos;
+  renderMgrPos = function() {
+    _origPos();
+    const host = document.getElementById('tab-pos') || document.getElementById('mgrTabPos');
+    if (!host) return;
+    const catRow = host.querySelector('div[style*="overflow-x:auto"]');
+    if (catRow) {
+      catRow.innerHTML = '';
+      const cats = ['All', ...getMergedCatNames().filter(c => c !== 'All Store')];
+      cats.forEach(c => {
+        const cb = el('button', posCatFilter === c ? 'btn btn-gold btn-sm' : 'btn btn-ghost btn-sm', c);
+        cb.type = 'button';
+        cb.style.cssText = 'white-space:nowrap;padding:4px 10px;font-size:11px;border-radius:999px';
+        cb.onclick = () => { posCatFilter = c; renderMgrPos(); };
+        catRow.appendChild(cb);
+      });
+    }
+  };
+}
+
 </script>
 
 </body>
