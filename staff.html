@@ -3814,6 +3814,117 @@ if (typeof runBulkImport === 'function') {
   };
 }
 
+
+// === TURBO BATCH BULK IMPORT + BIG GREEN DONE POPUP ===
+function showBulkDoneModal(title, msg) {
+  let m = document.getElementById('bulkDoneModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'bulkDoneModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+    document.body.appendChild(m);
+  }
+  m.innerHTML = '';
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#111827;border:2px solid #10b981;border-radius:16px;padding:22px;max-width:380px;width:100%;text-align:center;color:#fff;box-shadow:0 0 30px rgba(16,185,129,0.4)';
+  const h = el('h2', '', title);
+  h.style.cssText = 'margin:0 0 8px;color:#34d399;font-size:20px';
+  const p = el('p', '', msg);
+  p.style.cssText = 'margin:0 0 16px;color:#d1d5db;font-size:14px;line-height:1.5';
+  const ok = el('button', 'btn btn-green w-full', '✓ OK, Great!');
+  ok.type = 'button';
+  ok.style.cssText = 'background:#10b981;color:#fff;font-weight:800;padding:10px;border-radius:10px';
+  ok.onclick = () => m.remove();
+  card.append(h, p, ok);
+  m.appendChild(card);
+}
+
+runBulkImport = async function() {
+  const raw = (document.getElementById('bulkText')?.value || '').trim();
+  const btn = document.getElementById('bulkImportBtn');
+  if (!raw) { showToast('Paste items first!'); return; }
+
+  const lines = raw.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  if (lines.length === 0) return;
+
+  btn.disabled = true;
+  btn.style.background = '#f59e0b';
+  btn.style.color = '#111';
+  let addedItems = 0;
+  let addedVariants = 0;
+
+  try {
+    // Process in fast parallel chunks of 8 items at a time
+    for (let i = 0; i < lines.length; i += 8) {
+      const chunk = lines.slice(i, i + 8);
+      btn.textContent = `⏳ Saving ${Math.min(i + 8, lines.length)} / ${lines.length} items...`;
+
+      await Promise.all(chunk.map(async (line) => {
+        if (line.includes('|')) {
+          const parts = line.split('|').map(s => s.trim());
+          const itemName = parts[0];
+          const catName = parts[1] || classifyItemAuto({ name: itemName }).cat;
+          const brandName = parts[2] || classifyItemAuto({ name: itemName }).brand || null;
+          const varStr = parts[3] || '';
+
+          const variants = varStr.split(',').map(v => {
+            const [vNm, vPr] = v.split(':').map(x => x.trim());
+            return { variant_name: vNm, price: Number(vPr) || 0, stock_qty: 50 };
+          }).filter(v => v.variant_name && v.price > 0);
+
+          const basePrice = variants.length > 0 ? Math.min(...variants.map(v => v.price)) : 0;
+          if (!itemName || basePrice <= 0) return;
+
+          const { data: prodRow, error: insErr } = await sb
+            .from('products')
+            .insert({ name: itemName, price: basePrice, category: catName, brand_name: brandName, in_stock: true })
+            .select('id')
+            .single();
+
+          if (!insErr && prodRow) {
+            addedItems++;
+            if (variants.length > 0) {
+              await sb.from('product_variants').insert(variants.map(v => ({
+                product_id: prodRow.id, variant_name: v.variant_name, price: v.price, stock_qty: v.stock_qty
+              })));
+              addedVariants += variants.length;
+            }
+          }
+        } else {
+          const m = line.match(/^(.+?)\s*[-–]\s*(\d+)$/);
+          if (m) {
+            const itemName = m[1].trim();
+            const pr = Number(m[2]);
+            const auto = classifyItemAuto({ name: itemName });
+            const { error: insErr } = await sb
+              .from('products')
+              .insert({ name: itemName, price: pr, category: auto.cat, brand_name: auto.brand || null, in_stock: true });
+            if (!insErr) addedItems++;
+          }
+        }
+      }));
+    }
+
+    document.getElementById('bulkText').value = '';
+    await syncMartCatalogMeta();
+    await refreshManagerData();
+    renderCategories();
+    resetAndRender();
+
+    showBulkDoneModal(
+      '✅ Import Complete!',
+      `${addedItems} Items & ${addedVariants} Size/Pack Variants have been added live to your store!`
+    );
+  } catch (err) {
+    showBulkDoneModal('⚠️ Import Issue', err && err.message ? err.message : 'Check internet & try again.');
+  } finally {
+    btn.disabled = false;
+    btn.style.background = '';
+    btn.style.color = '';
+    btn.textContent = 'Import All Valid Lines';
+  }
+};
+
 </script>
 
 </body>
