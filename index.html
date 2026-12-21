@@ -730,7 +730,7 @@ renderActiveBanner();
         storeOpen = cfg.mart_open;
         document.getElementById('closedBanner').classList.toggle('hidden', storeOpen);
       }
-      if (cfg && typeof cfg.show_photos === 'boolean') {
+      if (false) {
         showPhotos = cfg.show_photos;
         if (typeof renderProducts === 'function') renderProducts();
       }
@@ -3069,6 +3069,23 @@ if (typeof runBulkImport === 'function') {
   };
 }
 setTimeout(async () => { await syncStoreMetaSafe(); renderCategories(); resetAndRender(); }, 1200);
+
+
+// === PERMANENT PHOTO OFF LOCK (NEVER AUTO-ON ON LOGIN/RELOAD) ===
+showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+if (typeof syncMartPhotoSetting === 'function') {
+  syncMartPhotoSetting = async function() {
+    showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+  };
+}
+const _noPhotoGrid = renderGrid;
+renderGrid = function() {
+  showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+  _noPhotoGrid();
+  if (!showPhotos) {
+    document.querySelectorAll('.card-img').forEach(el => el.remove());
+  }
+};
 
 </script>
 
