@@ -675,7 +675,7 @@ renderActiveBanner();
         storeOpen = cfg.mart_open;
         document.getElementById('closedBanner').classList.toggle('hidden', storeOpen);
       }
-      if (false) {
+      if (cfg && typeof cfg.show_photos === 'boolean') {
         showPhotos = false;
       }
     } catch (e) {}
@@ -962,7 +962,7 @@ function renderGrid() {
 
     const card = el('div', 'card');
     const top = el('div');
-    if (false) {
+    if (cfg && typeof cfg.show_photos === 'boolean') {
       if (p.image_url && String(p.image_url).startsWith('data:image/')) {
         const img = el('img', 'card-img');
         img.src = p.image_url;
@@ -3108,7 +3108,6 @@ renderCategories = function() {
 };
 
 resetAndRender = function() {
-  showPhotos = false;
   visibleCount = 40;
   const searchEl = document.getElementById('searchInput');
   const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
@@ -3176,11 +3175,9 @@ function openVariantPicker(p, isPos) {
 
 const _origGrid = renderGrid;
 renderGrid = function() {
-  showPhotos = false;
   _origGrid();
   const grid = document.getElementById('productGrid');
   if (!grid) return;
-  grid.querySelectorAll('.card-img').forEach(img => img.remove());
   const slice = filteredProducts.slice(0, visibleCount);
   const cards = grid.querySelectorAll('.card');
   slice.forEach((p, idx) => {
