@@ -2180,7 +2180,7 @@ function filterInvList() {
     pInp.onchange = async () => {
       const pr = Math.round(Number(pInp.value));
       if (!Number.isFinite(pr) || pr < 0) return;
-      const { error } = await sb.rpc('mart_upsert_product', { p_pin: managerPin, p_id: String(p.id), p_name: p.name, p_price: pr, p_category: p.category, p_image_url: null, p_in_stock: p.in_stock !== false });
+      const { error } = await sb.rpc('mart_upsert_product', { p_pin: managerPin, p_id: String(p.id), p_name: p.name, p_price: pr, p_category: p.category, p_image_url: p.image_url || null, p_in_stock: p.in_stock !== false });
       if (error) { showToast('Error: ' + error.message); pInp.value = p.price; return; }
       p.price = pr; showToast('Price saved: ₹' + pr);
     };
@@ -2189,7 +2189,7 @@ function filterInvList() {
     bSt.type = 'button';
     bSt.onclick = async () => {
       const next = p.in_stock === false;
-      const { error } = await sb.rpc('mart_upsert_product', { p_pin: managerPin, p_id: String(p.id), p_name: p.name, p_price: p.price, p_category: p.category, p_image_url: null, p_in_stock: next });
+      const { error } = await sb.rpc('mart_upsert_product', { p_pin: managerPin, p_id: String(p.id), p_name: p.name, p_price: p.price, p_category: p.category, p_image_url: p.image_url || null, p_in_stock: next });
       if (error) { showToast('Error: ' + error.message); return; }
       p.in_stock = next; filterInvList(); showToast(next ? 'Marked In Stock' : 'Marked Out of Stock');
     };
@@ -3555,5 +3555,15 @@ if (typeof renderMgrInventory === 'function') {
 
 </script>
 
+<script src="/mart-core.js"></script>
+<script>
+window.addEventListener('online', () => {
+  if (window.sb && window.MartCore) {
+    window.MartCore.syncOfflineQueue(window.sb, (n) => {
+      if (typeof showToast === 'function') showToast(n + ' offline order(s) synced!');
+    });
+  }
+});
+</script>
 </body>
 </html>
