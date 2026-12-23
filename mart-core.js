@@ -94,3 +94,40 @@ window.MartCore = (function() {
 
   return { cacheProducts, getCachedProducts, uploadPhotoFast, submitOrderAtomic, syncOfflineQueue };
 })();
+
+(function wireMartEngine() {
+  function attachHooks() {
+    if (!window.sb || window.sb.__martHooked) return;
+    window.sb.__martHooked = true;
+
+    const origRpc = window.sb.rpc.bind(window.sb);
+    window.sb.rpc = async function(fnName, params) {
+      if ((fnName === 'place_mart_order' || fnName === 'create_mart_order') && !navigator.onLine) {
+        const items = params.p_items || params.items || [];
+        const res = await window.MartCore.submitOrderAtomic(window.sb, {
+          p_customer_name: params.p_name || params.p_customer_name || 'Offline Walk-in',
+          p_customer_phone: params.p_phone || params.p_customer_phone || '',
+          p_payment_mode: params.p_payment_mode || 'cash',
+          p_items: items
+        });
+        return { data: { id: 'OFFLINE-' + Date.now(), ...res }, error: null };
+      }
+      return origRpc(fnName, params);
+    };
+
+    window.sb.channel('mart-live-stock')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+        if (typeof loadProducts === 'function') loadProducts();
+      })
+      .subscribe();
+
+    window.MartCore.syncOfflineQueue(window.sb);
+  }
+
+  const timer = setInterval(() => {
+    if (window.sb) {
+      attachHooks();
+      clearInterval(timer);
+    }
+  }, 400);
+})();
