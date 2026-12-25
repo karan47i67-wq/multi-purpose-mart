@@ -154,6 +154,7 @@
   <link rel="manifest" href="/manifest-staff.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<script src="https://cloudflare.com"></script>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -2348,7 +2349,7 @@ function renderMgrSettings() {
   const qrBox = el('div');
   qrBox.id = 'storeQrPosterArea';
   qrBox.style.cssText = 'background:#fff;padding:16px;border-radius:16px;display:inline-block;margin:8px auto;box-shadow:0 4px 14px rgba(0,0,0,0.08);';
-  loadScript("https://cloudflare.com").then(() => { if (window.QRCode && !qrBox.hasChildNodes()) new window.QRCode(qrBox, { text: liveUrl, width: 210, height: 210 }); });
+  if (window.QRCode && !qrBox.hasChildNodes()) new window.QRCode(qrBox, { text: liveUrl, width: 210, height: 210 });
   const urlTxt = el('div', '', liveUrl.replace(/^https?:\/\//, ''));
   urlTxt.style.cssText = 'font-size:13px;color:var(--gold);font-weight:800;margin-top:8px';
   const bPrint = el('button', 'btn btn-gold', '🖨️ Print Store QR Poster');
