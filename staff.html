@@ -1992,7 +1992,7 @@ function renderPosResultsList() {
   const matches = allProducts
     .filter((p) => (q || posCatFilter === 'All' ? true : p.category === posCatFilter))
     .filter((p) => !q || String(p.name || '').toLowerCase().includes(q) || String(p.category || '').toLowerCase().includes(q))
-    .slice(0, 40);
+    .slice(0, 120);
   box.innerHTML = '';
 
   if (matches.length === 0) {
@@ -2512,7 +2512,7 @@ function renderMgrSettings() {
       <div class="qr-wrap"><img id="pQr" src="${qrImg.src}" /></div>
       <div class="cta">Scan with Phone Camera to Order Online</div>
       <div class="desc">Home Delivery & Fast Store Pickup Available</div>
-      <div class="url">${liveUrl.replace(/^https?:\/\//, "")}</div>
+      <div class="url">${liveUrl.replace("https://", "").replace("http://", "")}</div>
     </div>
     <script>
       const img = document.getElementById("pQr");
@@ -2520,7 +2520,31 @@ function renderMgrSettings() {
       if (img.complete && img.naturalWidth > 0) go();
       else { img.onload = go; img.onerror = go; }
     <\/script>
-    </body></html>`);
+    
+<script>
+(function setupStaffVsOwnerRole() {
+  window.martUserRole = localStorage.getItem("mart_user_role") || "OWNER";
+  document.addEventListener("input", (e) => {
+    if (e.target && (e.target.id === "mgrPinInput" || e.target.type === "password")) {
+      const val = String(e.target.value || "").trim();
+      if (val === "1111") localStorage.setItem("mart_user_role", "STAFF");
+      else if (val.length >= 4) localStorage.setItem("mart_user_role", "OWNER");
+    }
+  }, true);
+
+  setInterval(() => {
+    const role = localStorage.getItem("mart_user_role") || "OWNER";
+    if (role === "STAFF") {
+      document.querySelectorAll("button").forEach(b => {
+        const t = (b.textContent || "").trim();
+        if (t.includes("Delete ALL") || t.includes("Save New PIN") || t.includes("Set Store CLOSED")) {
+          b.style.display = "none";
+        }
+      });
+    }
+  }, 1500);
+})();
+<\/script></body></html>`);
     w.document.close();
   };
   p2.append(h2, sub, qrBox, urlTxt, el("div", "", ""), bPrint);

@@ -1749,7 +1749,7 @@ function renderMgrPOS() {
 
 function filterPosItems() {
   const q = (document.getElementById('posSearch') ? document.getElementById('posSearch').value : '').toLowerCase();
-  const list = allProducts.filter((p) => p.in_stock !== false && (!q || p.name.toLowerCase().includes(q))).slice(0, 30);
+  const list = allProducts.filter((p) => p.in_stock !== false && (!q || p.name.toLowerCase().includes(q))).slice(0, 120);
   const grid = document.getElementById('posGrid');
   if (!grid) return;
   grid.innerHTML = '';
