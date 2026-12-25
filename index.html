@@ -3416,7 +3416,8 @@ window.addEventListener('online', () => {
       if (!vars || vars.length === 0) return;
 
       Array.from(card.querySelectorAll("button")).forEach(b => {
-        if (!b.classList.contains("mvs-btn") && (b.textContent.includes("Add") || b.textContent.trim() === "+" || b.textContent.trim() === "−")) {
+        if (!b.classList.contains("mvs-btn") && (b.textContent.includes("Add") || b.textContent.includes("Option") || b.textContent.trim() === "+" || b.textContent.trim() === "−")) {
+          if (b.parentElement) b.parentElement.style.display = "none";
           b.style.display = "none";
         }
       });
