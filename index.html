@@ -164,20 +164,11 @@
     width: 100% !important;
   }
 </style>
-<style id="martUniformCardsCss">
-  #productGrid > div:not(:has(img))::before {
-    content: "🛒";
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 118px;
-    width: 100%;
-    background: #f8fafc;
-    border-radius: 12px;
-    font-size: 38px;
-    margin-bottom: 8px;
-  }
+<style id="martRestoreCleanGrid">
+  #productGrid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)) !important; gap: 12px !important; }
+  #productGrid > div { background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-radius: 14px !important; padding: 10px !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; }
 </style>
+<script>window.martVariantsMap = {};</script>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -2879,7 +2870,7 @@ setInterval(syncMartPhotoSetting, 10000);
 var cfg = window.cfg || {};
 showPhotos = true;
 let martCategories = [];
-let martVariantsMap = {};
+martVariantsMap = {};
 let activeBrandFilter = 'All';
 
 const FULL_STORE_CATEGORIES = {
@@ -3371,165 +3362,6 @@ window.addEventListener('online', () => {
 
 
 
-<style id="martCleanModernCustUI">
-  #productGrid {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)) !important;
-    gap: 12px !important;
-    padding: 8px 0 24px !important;
-  }
-  #productGrid > div {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 16px !important;
-    padding: 10px !important;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
-  }
-  #productGrid > div:active {
-    transform: scale(0.985);
-  }
-  #productGrid > div img {
-    height: 118px !important;
-    width: 100% !important;
-    object-fit: contain !important;
-    background: #f8fafc !important;
-    border-radius: 12px !important;
-    padding: 6px !important;
-    margin-bottom: 8px !important;
-  }
-  .mvs-list { display:flex; flex-direction:column; gap:5px; margin:6px 0 2px; width:100%; }
-  .mvs-row { display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:4px 7px; font-size:12px; }
-  .mvs-lbl { font-weight:800; color:#0f172a; }
-  .mvs-price { font-weight:800; color:#16a34a; margin-left:4px; }
-  .mvs-ctrl { display:flex; align-items:center; gap:5px; }
-  .mvs-btn { width:24px; height:24px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#0f172a; font-weight:900; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
-  .mvs-btn.plus { background:#16a34a; border-color:#16a34a; color:#fff; }
-  .mvs-qty { min-width:16px; text-align:center; font-weight:900; font-size:12px; color:#0f172a; }
-</style>
-<script>
-(function martUnifiedCustomerController() {
-  function fmtLabel(vName) {
-    const s = String(vName || "").trim();
-    return s.startsWith("₹") ? (s + " Pack") : s;
-  }
-
-  window.applyCleanVariantSteppers = function() {
-    if (typeof martVariantsMap === "undefined" || typeof allProducts === "undefined") return;
-    document.querySelectorAll("#productGrid > div").forEach(card => {
-      const titleEl = Array.from(card.querySelectorAll("div, h3, h4, strong")).find(el =>
-        el.children.length === 0 && allProducts.some(p => String(p.name).trim() === el.textContent.trim())
-      );
-      if (!titleEl) return;
-      const prod = allProducts.find(p => String(p.name).trim() === titleEl.textContent.trim());
-      if (!prod) return;
-      const vars = martVariantsMap[String(prod.id)];
-      if (!vars || vars.length === 0) return;
-
-      Array.from(card.querySelectorAll("button")).forEach(b => {
-        if (!b.classList.contains("mvs-btn") && (b.textContent.includes("Add") || b.textContent.includes("Option") || b.textContent.trim() === "+" || b.textContent.trim() === "−")) {
-          if (b.parentElement) b.parentElement.style.display = "none";
-          b.style.display = "none";
-        }
-      });
-
-      let listEl = card.querySelector(".mvs-list");
-      if (!listEl) {
-        listEl = document.createElement("div");
-        listEl.className = "mvs-list";
-        titleEl.insertAdjacentElement("afterend", listEl);
-      }
-
-      listEl.innerHTML = "";
-      vars.forEach(v => {
-        const vKey = String(prod.id) + "_v_" + v.id;
-        const curQty = (typeof cart !== "undefined" && cart[vKey]) ? Number(cart[vKey].qty || 0) : 0;
-        const pr = Math.round(Number(v.price) || 0);
-        const label = fmtLabel(v.variant_name);
-
-        const row = document.createElement("div");
-        row.className = "mvs-row";
-
-        const left = document.createElement("div");
-        const nmSpan = document.createElement("span");
-        nmSpan.className = "mvs-lbl";
-        nmSpan.textContent = v.variant_name;
-        left.appendChild(nmSpan);
-        if (!String(v.variant_name).trim().startsWith("₹")) {
-          const prSpan = document.createElement("span");
-          prSpan.className = "mvs-price";
-          prSpan.textContent = "· ₹" + pr;
-          left.appendChild(prSpan);
-        }
-
-        const ctrl = document.createElement("div");
-        ctrl.className = "mvs-ctrl";
-
-        const bMinus = document.createElement("button");
-        bMinus.type = "button";
-        bMinus.className = "mvs-btn";
-        bMinus.textContent = "−";
-        bMinus.onclick = (e) => {
-          e.stopPropagation();
-          if (typeof cart === "undefined" || !cart[vKey]) return;
-          cart[vKey].qty -= 1;
-          if (cart[vKey].qty <= 0) delete cart[vKey];
-          if (typeof playSound === "function") playSound("tap");
-          if (typeof updateCartBar === "function") updateCartBar();
-          window.applyCleanVariantSteppers();
-        };
-
-        const qTxt = document.createElement("span");
-        qTxt.className = "mvs-qty";
-        qTxt.textContent = String(curQty);
-
-        const bPlus = document.createElement("button");
-        bPlus.type = "button";
-        bPlus.className = "mvs-btn plus";
-        bPlus.textContent = "+";
-        bPlus.onclick = (e) => {
-          e.stopPropagation();
-          if (typeof cart === "undefined") return;
-          if (!cart[vKey]) {
-            cart[vKey] = { id: vKey, product_id: prod.id, name: prod.name + " (" + label + ")", price: pr, qty: 0 };
-          }
-          cart[vKey].qty += 1;
-          if (typeof playSound === "function") playSound("tap");
-          if (typeof updateCartBar === "function") updateCartBar();
-          window.applyCleanVariantSteppers();
-        };
-
-        ctrl.append(bMinus, qTxt, bPlus);
-        row.append(left, ctrl);
-        listEl.appendChild(row);
-      });
-    });
-  };
-
-  // Hook into renderGrid so steppers attach immediately on every render without background polling lag
-  if (typeof window.renderGrid === "function") {
-    const _origRenderGrid = window.renderGrid;
-    window.renderGrid = function() {
-      _origRenderGrid.apply(this, arguments);
-      window.applyCleanVariantSteppers();
-    };
-  }
-
-  // Sync latest products + variants on load and whenever user returns to the app tab
-  async function fullLiveSync() {
-    if (typeof sb === "undefined" || !sb) return;
-    if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
-    if (typeof loadProducts === "function") await loadProducts();
-    window.applyCleanVariantSteppers();
-  }
-
-  window.addEventListener("load", () => setTimeout(fullLiveSync, 400));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) fullLiveSync(); });
-})();
-</script>
 
 </body>
 </html>
