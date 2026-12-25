@@ -35,7 +35,7 @@
         <div class="mp-stat"><small>TODAY SALE</small><strong id="mpSale">₹0</strong></div>
         <div class="mp-stat"><small>NET PROFIT</small><strong id="mpProfit" style="color:#16a34a;">₹0</strong></div>
         <div class="mp-stat"><small>CASH / UPI / UDHAAR</small><strong id="mpModes" style="font-size:13px;">₹0 / ₹0 / ₹0</strong></div>
-        <div class="mp-stat"><small>STOCK STATUS</small><strong id="mpLow" style="color:#16a34a;">&infin; Unlimited</strong></div>
+        
       </div>
       <form id="mpAddForm" class="mp-form">
         <input type="hidden" id="mpId" />
@@ -53,7 +53,7 @@
       </div>
       <div style="overflow-x:auto;max-height:360px;">
         <table class="mp-table">
-          <thead><tr><th>Photo</th><th>Item</th><th>Cost</th><th>Sell</th><th>Stock</th><th>Action</th></tr></thead>
+          <thead><tr><th>Photo</th><th>Item</th><th>Cost</th><th>Sell</th><th>Action</th></tr></thead>
           <tbody id="mpRows"></tbody>
         </table>
       </div>
@@ -97,8 +97,7 @@
     document.getElementById('mpSale').textContent = '₹' + sale.toFixed(0);
     document.getElementById('mpProfit').textContent = '₹' + profit.toFixed(0);
     document.getElementById('mpModes').textContent = `₹${cash.toFixed(0)} / ₹${upi.toFixed(0)} / ₹${udhaar.toFixed(0)}`;
-    document.getElementById('mpLow').innerHTML = "&infin; Unlimited (" + cachedList.length + ")";
-  }
+      }
 
   function renderRows(list) {
     const tbody = document.getElementById('mpRows');
@@ -108,8 +107,7 @@
         <td><strong>${p.name}</strong><br><small style="color:#64748b">${p.category || 'General'}</small></td>
         <td>₹${p.cost_price || 0}</td>
         <td><strong>₹${p.price}</strong></td>
-        <td style="font-weight:700;color:#16a34a;">&infin; Unlimited</td>
-        <td><button type="button" onclick="window.__mpEdit('${p.id}')" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;cursor:pointer;">Edit</button></td>
+                <td><button type="button" onclick="window.__mpEdit('${p.id}')" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;cursor:pointer;">Edit</button></td>
       </tr>
     `).join('');
   }
@@ -122,8 +120,7 @@
     document.getElementById('mpCat').value = p.category || '';
     document.getElementById('mpCost').value = p.cost_price || 0;
     document.getElementById('mpPrice').value = p.price;
-    document.getElementById('mpStock').value = 999999;
-  };
+      };
 
   document.getElementById('mpSearch').addEventListener('input', (e) => {
     const q = e.target.value.toLowerCase();
