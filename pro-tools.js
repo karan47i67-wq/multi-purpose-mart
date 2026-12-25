@@ -34,7 +34,7 @@
       <div class="mp-grid">
         <div class="mp-stat"><small>TODAY SALE</small><strong id="mpSale">₹0</strong></div>
         <div class="mp-stat"><small>NET PROFIT</small><strong id="mpProfit" style="color:#16a34a;">₹0</strong></div>
-        <div class="mp-stat"><small>CASH / UPI / UDHAAR</small><strong id="mpModes" style="font-size:13px;">₹0 / ₹0 / ₹0</strong></div>
+        <div class="mp-stat"><small>CASH / UPI / CREDIT</small><strong id="mpModes" style="font-size:13px;">₹0 / ₹0 / ₹0</strong></div>
         
       </div>
       <form id="mpAddForm" class="mp-form">
@@ -84,19 +84,19 @@
 
     const today = new Date().toISOString().slice(0, 10);
     const { data: ords } = await window.sb.from('orders').select('total,total_profit,payment_mode,created_at').gte('created_at', today);
-    let sale = 0, profit = 0, cash = 0, upi = 0, udhaar = 0;
+    let sale = 0, profit = 0, cash = 0, upi = 0, credit = 0;
     (ords || []).forEach(o => {
       const t = Number(o.total || 0);
       sale += t;
       profit += Number(o.total_profit || 0);
       const m = (o.payment_mode || 'cash').toLowerCase();
       if (m.includes('upi')) upi += t;
-      else if (m.includes('udhaar')) udhaar += t;
+      else if (m.includes('credit')) credit += t;
       else cash += t;
     });
     document.getElementById('mpSale').textContent = '₹' + sale.toFixed(0);
     document.getElementById('mpProfit').textContent = '₹' + profit.toFixed(0);
-    document.getElementById('mpModes').textContent = `₹${cash.toFixed(0)} / ₹${upi.toFixed(0)} / ₹${udhaar.toFixed(0)}`;
+    document.getElementById('mpModes').textContent = `₹${cash.toFixed(0)} / ₹${upi.toFixed(0)} / ₹${credit.toFixed(0)}`;
       }
 
   function renderRows(list) {

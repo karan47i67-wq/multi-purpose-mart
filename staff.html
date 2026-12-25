@@ -2552,7 +2552,7 @@ function renderMgrSettings() {
       <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('mgrVariantModal').classList.add('hidden')">✕</button>
     </div>
     <div style="display:flex;gap:6px;margin-bottom:10px;">
-      <button type="button" id="varTabRateOnly" class="btn btn-gold btn-sm w-full" onclick="switchVarInputMode('RATE')">💵 Sirf Rates (₹5 / ₹10 / ₹20)</button>
+      <button type="button" id="varTabRateOnly" class="btn btn-gold btn-sm w-full" onclick="switchVarInputMode('RATE')">💵 Pack Rates Only (₹5 / ₹10 / ₹20)</button>
       <button type="button" id="varTabSizeRate" class="btn btn-ghost btn-sm w-full" onclick="switchVarInputMode('SIZE')">⚖️ Weight & Rate (Grams / Kg)</button>
     </div>
     <div id="varExistingList" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:10px;max-height:170px;overflow-y:auto;"></div>
@@ -2605,7 +2605,7 @@ async function refreshProductVariantsList() {
   const { data } = await window.sb.from("product_variants").select("*").eq("product_id", activeVarProduct.id).order("price", { ascending: true });
   const list = data || [];
   if (list.length === 0) {
-    box.innerHTML = "<div style=\"font-size:12px;color:var(--muted);\">No variants yet. Add sizes like 500g, 1kg, 2kg below!</div>";
+    box.innerHTML = "<div style=\"font-size:12px;color:var(--muted);\">No options added yet. Add Pack Rates or Weight & Rate below!</div>";
     return;
   }
   box.innerHTML = "";
@@ -2629,7 +2629,7 @@ window.saveNewProductVariant = async function() {
   if (!activeVarProduct || !window.sb || !managerPin) return;
   const vName = (document.getElementById("newVarName").value || "").trim();
   const vPrice = Number(document.getElementById("newVarPrice").value || 0);
-  if (!vName || vPrice <= 0) { showToast("Enter valid size/quantity and rate"); return; }
+  if (!vName || vPrice <= 0) { showToast("Enter valid weight and rate"); return; }
   const btn = document.getElementById("addVarBtn");
   btn.disabled = true;
   try {
@@ -2966,7 +2966,7 @@ function saveKhataEntry(e) {
   const row = { id: 'kh_' + Date.now(), customer_name: name, phone, entry_type: khataType, amount: amt, note, created_at: new Date().toISOString() };
   khataEntries = [row, ...khataEntries];
   try { localStorage.setItem('mps_khata_v1', JSON.stringify(khataEntries)); } catch (_) {}
-  showToast(khataType === 'UDHAAR' ? '🔴 ₹' + amt + ' Udhaar added!' : '🟢 ₹' + amt + ' Extra Jama added!');
+  showToast(khataType === 'UDHAAR' ? '🔴 ₹' + amt + ' Credit added!' : '🟢 ₹' + amt + ' Extra Jama added!');
   renderKhataTab();
 }
 
@@ -2994,7 +2994,7 @@ function renderKhataTab() {
     '</div>' +
     '<form onsubmit="saveKhataEntry(event)" style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:16px;padding:16px;margin-bottom:14px">' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
-        '<div role="button" onclick="setKhataType(\'UDHAAR\')" style="padding:12px 10px;border-radius:12px;text-align:center;cursor:pointer;font-weight:900;font-size:13.5px;border:' + (isU ? '2.5px solid #DC2626' : '1.5px solid #CBD5E1') + ';background:' + (isU ? '#DC2626' : '#F8FAFC') + ';color:' + (isU ? '#FFFFFF' : '#334155') + '">' + (isU ? '✓ ' : '') + '🔴 Udhaar / Baaki</div>' +
+        '<div role="button" onclick="setKhataType(\'UDHAAR\')" style="padding:12px 10px;border-radius:12px;text-align:center;cursor:pointer;font-weight:900;font-size:13.5px;border:' + (isU ? '2.5px solid #DC2626' : '1.5px solid #CBD5E1') + ';background:' + (isU ? '#DC2626' : '#F8FAFC') + ';color:' + (isU ? '#FFFFFF' : '#334155') + '">' + (isU ? '✓ ' : '') + '🔴 Credit / Baaki</div>' +
         '<div role="button" onclick="setKhataType(\'ADVANCE\')" style="padding:12px 10px;border-radius:12px;text-align:center;cursor:pointer;font-weight:900;font-size:13.5px;border:' + (!isU ? '2.5px solid #16A34A' : '1.5px solid #CBD5E1') + ';background:' + (!isU ? '#16A34A' : '#F8FAFC') + ';color:' + (!isU ? '#FFFFFF' : '#334155') + '">' + (!isU ? '✓ ' : '') + '🟢 Extra Jama</div>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
@@ -3005,7 +3005,7 @@ function renderKhataTab() {
         '<input id="khAmt" class="input" type="number" min="1" placeholder="Amount ₹ *" required />' +
         '<input id="khNote" class="input" placeholder="Order # / Note" />' +
       '</div>' +
-      '<button type="submit" class="btn w-full" style="background:' + (isU ? '#DC2626' : '#16A34A') + ';color:#FFFFFF;font-weight:900">' + (isU ? '🔴 Save Udhaar / Baaki Entry' : '🟢 Save Extra Jama Entry') + '</button>' +
+      '<button type="submit" class="btn w-full" style="background:' + (isU ? '#DC2626' : '#16A34A') + ';color:#FFFFFF;font-weight:900">' + (isU ? '🔴 Save Credit / Baaki Entry' : '🟢 Save Extra Jama Entry') + '</button>' +
     '</form>' +
     '<input class="input" placeholder="🔍 Search Name or Phone..." value="' + khataSearch.replace(/"/g, '&quot;') + '" oninput="khataSearch=this.value;renderKhataTab()" style="margin-bottom:12px" />' +
     list.map((x) => {
@@ -3960,7 +3960,7 @@ window.printMartReceipt = function(bill) {
       <h3 id="editOrdTitle" style="margin:0;color:var(--gold);">✏️ Edit Order</h3>
       <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('mgrEditOrderModal').classList.add('hidden')">✕</button>
     </div>
-    <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Out-of-stock item cut karo, quantity adjust karo, ya badalwan item add karo:</p>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Remove out-of-stock items, adjust quantities, or add replacement items:</p>
     <div id="editOrdItemsList" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:10px;"></div>
     <div style="display:flex;gap:6px;margin-bottom:8px;">
       <input id="editOrdSearch" class="input" placeholder="Search store item to add..." oninput="renderEditOrdSearch()" style="flex:1;" />
@@ -3997,7 +3997,7 @@ function renderEditOrdItems() {
   box.innerHTML = "";
   let total = 0;
   if (editingOrderItems.length === 0) {
-    box.innerHTML = "<div style=\"font-size:12px;color:var(--red);padding:6px;\">⚠️ Saare items cut ho gaye ne. Ghata-ghat 1 item rakho ya order cancel karo.</div>";
+    box.innerHTML = "<div style=\"font-size:12px;color:var(--red);padding:6px;\">⚠️ All items have been removed. Keep at least 1 item or cancel the order.</div>";
   }
   editingOrderItems.forEach((it, idx) => {
     const qty = Number(it.qty || 1);
