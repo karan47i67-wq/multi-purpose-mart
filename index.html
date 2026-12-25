@@ -3365,32 +3365,92 @@ window.addEventListener('online', () => {
 
 <script src="mart-variants.js"></script>
 
-<script>
-(function fixVariantCartPlusMinus() {
-  document.addEventListener("click", (e) => {
-    const btn = e.target && e.target.closest("#checkoutModal button, #cartList button, .cart-row button");
-    if (!btn || typeof cart === "undefined") return;
-    const txt = (btn.textContent || "").trim();
-    if (txt !== "+" && txt !== "-" && txt !== "−") return;
-    const row = (btn.parentElement && btn.parentElement.parentElement) || btn.parentElement;
-    if (!row) return;
-    const rowTxt = row.textContent || "";
-    const matchedKey = Object.keys(cart).find(k => String(k).includes("_v_") && cart[k] && rowTxt.includes(cart[k].name));
-    if (!matchedKey) return;
 
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    if (txt === "+") {
-      cart[matchedKey].qty = (Number(cart[matchedKey].qty) || 1) + 1;
-    } else {
-      cart[matchedKey].qty = (Number(cart[matchedKey].qty) || 1) - 1;
-      if (cart[matchedKey].qty <= 0) delete cart[matchedKey];
+
+<script>
+(function unifiedCartSyncFix() {
+  window.renderUnifiedCheckoutCart = function() {
+    const listEl = document.getElementById("cartList");
+    const totEl = document.getElementById("checkoutTotal");
+    if (!listEl || typeof cart === "undefined") return;
+
+    const entries = Object.values(cart).filter(it => it && Number(it.qty) > 0);
+    listEl.innerHTML = "";
+    let grand = 0;
+
+    if (entries.length === 0) {
+      listEl.innerHTML = "<div style=\"text-align:center;color:var(--muted);padding:14px;font-size:13px;\">Your cart is empty.</div>";
+      if (totEl) totEl.textContent = "₹0";
+      return;
     }
-    if (typeof playSound === "function") playSound("tap");
-    if (typeof updateCartBar === "function") updateCartBar();
-    if (typeof openCart === "function") openCart();
-    else if (typeof renderCart === "function") renderCart();
-  }, true);
+
+    entries.forEach(it => {
+      const qty = Number(it.qty) || 1;
+      const pr = Number(it.price) || 0;
+      const sub = qty * pr;
+      grand += sub;
+
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid var(--border);gap:8px;";
+
+      const left = document.createElement("div");
+      left.style.cssText = "flex:1;min-width:0;text-align:left;";
+      const nm = document.createElement("div");
+      nm.style.cssText = "font-weight:800;font-size:13px;color:#0f172a;";
+      nm.textContent = it.name;
+      const calc = document.createElement("div");
+      calc.style.cssText = "font-size:11px;color:#64748b;";
+      calc.textContent = pr > 0 ? ("₹" + pr + " × " + qty + " = ₹" + sub) : ("Qty: " + qty + " (Rate on Call)");
+      left.append(nm, calc);
+
+      const pill = document.createElement("div");
+      pill.style.cssText = "display:inline-flex;align-items:center;gap:8px;border:1px solid #cbd5e1;border-radius:999px;padding:3px 10px;background:#f8fafc;";
+
+      const bMin = document.createElement("button");
+      bMin.type = "button";
+      bMin.textContent = "−";
+      bMin.style.cssText = "border:none;background:transparent;font-weight:900;font-size:15px;cursor:pointer;color:#0f172a;padding:0 2px;";
+      bMin.onclick = () => {
+        cart[it.id].qty = qty - 1;
+        if (cart[it.id].qty <= 0) delete cart[it.id];
+        if (typeof playSound === "function") playSound("tap");
+        if (typeof updateCartBar === "function") updateCartBar();
+        window.renderUnifiedCheckoutCart();
+      };
+
+      const qSpan = document.createElement("span");
+      qSpan.style.cssText = "font-weight:900;font-size:13px;min-width:14px;text-align:center;";
+      qSpan.textContent = String(qty);
+
+      const bPlus = document.createElement("button");
+      bPlus.type = "button";
+      bPlus.textContent = "+";
+      bPlus.style.cssText = "border:none;background:transparent;font-weight:900;font-size:15px;cursor:pointer;color:#16a34a;padding:0 2px;";
+      bPlus.onclick = () => {
+        cart[it.id].qty = qty + 1;
+        if (typeof playSound === "function") playSound("tap");
+        if (typeof updateCartBar === "function") updateCartBar();
+        window.renderUnifiedCheckoutCart();
+      };
+
+      pill.append(bMin, qSpan, bPlus);
+      row.append(left, pill);
+      listEl.appendChild(row);
+    });
+
+    if (totEl) {
+      const hasCustom = entries.some(x => Number(x.price) === 0);
+      totEl.textContent = hasCustom && grand === 0 ? "Rate on Call" : ("₹" + grand + (hasCustom ? " + Call Items" : ""));
+    }
+  };
+
+  if (typeof window.openCheckout === "function") {
+    const _origOpenCheckout = window.openCheckout;
+    window.openCheckout = function() {
+      _origOpenCheckout.apply(this, arguments);
+      window.renderUnifiedCheckoutCart();
+    };
+  }
 })();
 </script>
 
