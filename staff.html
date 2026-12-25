@@ -2046,7 +2046,16 @@ function renderMgrInventory() {
 
   const f3 = el('div', 'field');
   const sel = el('select', 'input'); sel.id = 'newProdCat';
-  CATS.filter((c) => c !== 'All Store').forEach((c) => sel.appendChild(el('option', '', c)));
+  (function(){
+    const allC = new Set(["Biscuits & Cookies","Cooking Oil & Ghee","Soaps & Bodywash","Chips & Snacks","Atta, Rice & Dal","Tea, Coffee & Milk","Cold Drinks & Juices","Masala & Spices","Shampoo & Hair Oil","Toothpaste & Oral Care","Detergent & Cleaning","Sauces, Noodles & Jam","Baby Care & Diapers","Stationery & Books","Cosmetics & Grooming","Gifts, Toys & General","Household","Dairy & Bakery","Grocery"]);
+    try {
+      (JSON.parse(localStorage.getItem("mart_custom_cats")||"[]")).forEach(x => { if(x) allC.add(x); });
+      if (typeof martCategories !== "undefined" && Array.isArray(martCategories)) martCategories.forEach(x => { const n = typeof x==="string"?x:(x&&x.name); if(n) allC.add(n); });
+      if (typeof allProducts !== "undefined" && Array.isArray(allProducts)) allProducts.forEach(p => { if(p&&p.category) allC.add(p.category); });
+    } catch(e){}
+    allC.forEach(c => { const o = el("option", "", c); o.value = c; sel.appendChild(o); });
+    const addO = el("option", "", "+ Add New Category..."); addO.value = "__ADD_CAT__"; sel.appendChild(addO);
+  })();
   f3.append(el('label', '', 'Category'), sel);
   row.append(f2, f3);
 
