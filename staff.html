@@ -2821,9 +2821,9 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
   }
 
   const patchTimer = setInterval(function() {
-    if (window.sb && typeof window.sb.rpc === 'function' && !window.sb.__tgWrapped) {
-      const origRpc = window.sb.rpc.bind(window.sb);
-      window.sb.rpc = async function(fnName, params) {
+    if (sb && typeof sb.rpc === 'function' && !sb.__tgWrapped) {
+      const origRpc = sb.rpc.bind(sb);
+      sb.rpc = async function(fnName, params) {
         const result = await origRpc(fnName, params);
         try {
           if (result && !result.error) {
@@ -2838,7 +2838,7 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
         } catch (_) {}
         return result;
       };
-      window.sb.__tgWrapped = true;
+      sb.__tgWrapped = true;
       clearInterval(patchTimer);
     }
   }, 200);
@@ -3809,8 +3809,8 @@ if (typeof renderMgrInventory === 'function') {
 <script></script>
 <script>
 window.addEventListener('online', () => {
-  if (window.sb && window.MartCore) {
-    window.MartCore.syncOfflineQueue(window.sb, (n) => {
+  if (sb && window.MartCore) {
+    window.MartCore.syncOfflineQueue(sb, (n) => {
       if (typeof showToast === 'function') showToast(n + ' offline order(s) synced!');
     });
   }
@@ -4095,9 +4095,9 @@ window.openNativeVariantsModal = async function(prod) {
 
 async function nvLoadList() {
   const box = document.getElementById("nvList");
-  if (!box || !nvCurrentProd || !window.sb) return;
+  if (!box || !nvCurrentProd || !sb) return;
   box.innerHTML = "<div style=\"font-size:12px;color:var(--muted);\">Loading...</div>";
-  const { data, error } = await window.sb.from("product_variants").select("*").eq("product_id", nvCurrentProd.id).order("price", { ascending: true });
+  const { data, error } = await sb.from("product_variants").select("*").eq("product_id", nvCurrentProd.id).order("price", { ascending: true });
   if (error) { box.innerHTML = "<div style=\"color:var(--red);font-size:12px;\">" + error.message + "</div>"; return; }
   const rows = data || [];
   if (rows.length === 0) {
@@ -4114,16 +4114,16 @@ async function nvLoadList() {
     bSave.onclick = async () => {
       const nn = inN.value.trim(); const np = Number(inP.value || 0);
       if (!nn || np <= 0) { showToast("Enter valid label and rate"); return; }
-      const { error: e1 } = await window.sb.rpc("mart_manage_variant", { p_pin: managerPin, p_action: "EDIT", p_product_id: Number(nvCurrentProd.id), p_variant_id: Number(v.id), p_variant_name: nn, p_price: np });
-      if (e1) await window.sb.from("product_variants").update({ variant_name: nn, price: np }).eq("id", v.id);
+      const { error: e1 } = await sb.rpc("mart_manage_variant", { p_pin: managerPin, p_action: "EDIT", p_product_id: Number(nvCurrentProd.id), p_variant_id: Number(v.id), p_variant_name: nn, p_price: np });
+      if (e1) await sb.from("product_variants").update({ variant_name: nn, price: np }).eq("id", v.id);
       showToast("✅ Saved " + nn + " (₹" + np + ")");
       if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
       await nvLoadList();
     };
     const bDel = document.createElement("button"); bDel.type = "button"; bDel.className = "btn btn-danger btn-sm"; bDel.textContent = "✕";
     bDel.onclick = async () => {
-      const { error: e2 } = await window.sb.rpc("mart_manage_variant", { p_pin: managerPin, p_action: "DELETE", p_product_id: Number(nvCurrentProd.id), p_variant_id: Number(v.id) });
-      if (e2) await window.sb.from("product_variants").delete().eq("id", v.id);
+      const { error: e2 } = await sb.rpc("mart_manage_variant", { p_pin: managerPin, p_action: "DELETE", p_product_id: Number(nvCurrentProd.id), p_variant_id: Number(v.id) });
+      if (e2) await sb.from("product_variants").delete().eq("id", v.id);
       showToast("Removed");
       if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
       await nvLoadList();
@@ -4136,8 +4136,8 @@ async function nvLoadList() {
 window.nvAddOption = async function(label, price) {
   const cleanL = String(label || "").trim();
   const numP = Number(price || 0);
-  if (!nvCurrentProd || !window.sb || !cleanL || numP <= 0) { showToast("Enter valid label and rate"); return; }
-  const { error } = await window.sb.rpc("mart_manage_variant", {
+  if (!nvCurrentProd || !sb || !cleanL || numP <= 0) { showToast("Enter valid label and rate"); return; }
+  const { error } = await sb.rpc("mart_manage_variant", {
     p_pin: managerPin,
     p_action: "ADD",
     p_product_id: Number(nvCurrentProd.id),
@@ -4145,7 +4145,7 @@ window.nvAddOption = async function(label, price) {
     p_price: numP
   });
   if (error) {
-    await window.sb.from("product_variants").insert({ product_id: Number(nvCurrentProd.id), variant_name: cleanL, price: numP, stock_qty: 999999 });
+    await sb.from("product_variants").insert({ product_id: Number(nvCurrentProd.id), variant_name: cleanL, price: numP, stock_qty: 999999 });
   }
   document.getElementById("nvName").value = "";
   document.getElementById("nvPrice").value = "";
@@ -4217,5 +4217,19 @@ window.nvAddOption = async function(label, price) {
 })();
 </script>
 
+<script>
+(function __autoSyncVariantsBoot() {
+  let tries = 0;
+  const t = setInterval(async () => {
+    tries++;
+    if (typeof sb !== "undefined" && sb && typeof syncStoreMetaSafe === "function") {
+      clearInterval(t);
+      await syncStoreMetaSafe();
+    } else if (tries > 25) {
+      clearInterval(t);
+    }
+  }, 300);
+})();
+</script>
 </body>
 </html>

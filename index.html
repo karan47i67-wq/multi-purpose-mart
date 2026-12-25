@@ -2605,8 +2605,8 @@ function closeCustCancelModal() {
 }
 
 async function confirmCustCancel() {
-  if (window.sb && typeof activeOrder !== "undefined" && activeOrder && activeOrder.id) {
-    const { data: chk } = await window.sb.from("orders").select("status").eq("id", activeOrder.id).single();
+  if (sb && typeof activeOrder !== "undefined" && activeOrder && activeOrder.id) {
+    const { data: chk } = await sb.from("orders").select("status").eq("id", activeOrder.id).single();
     const liveSt = String((chk && chk.status) || "").toUpperCase();
     if (liveSt && liveSt !== "NEW" && liveSt !== "PENDING") {
       document.getElementById("custCancelModal")?.classList.add("hidden");
@@ -2809,9 +2809,9 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
   }
 
   const patchTimer = setInterval(function() {
-    if (window.sb && typeof window.sb.rpc === 'function' && !window.sb.__tgWrapped) {
-      const origRpc = window.sb.rpc.bind(window.sb);
-      window.sb.rpc = async function(fnName, params) {
+    if (sb && typeof sb.rpc === 'function' && !sb.__tgWrapped) {
+      const origRpc = sb.rpc.bind(sb);
+      sb.rpc = async function(fnName, params) {
         const result = await origRpc(fnName, params);
         try {
           if (result && !result.error) {
@@ -2826,7 +2826,7 @@ pollCustomerActiveOrder(); if (location.hash === '#manager' || location.search.i
         } catch (_) {}
         return result;
       };
-      window.sb.__tgWrapped = true;
+      sb.__tgWrapped = true;
       clearInterval(patchTimer);
     }
   }, 200);
@@ -3271,8 +3271,8 @@ if (typeof renderMgrInventory === 'function') {
 <script></script>
 <script>
 window.addEventListener('online', () => {
-  if (window.sb && window.MartCore) {
-    window.MartCore.syncOfflineQueue(window.sb, (n) => {
+  if (sb && window.MartCore) {
+    window.MartCore.syncOfflineQueue(sb, (n) => {
       if (typeof showToast === 'function') showToast(n + ' offline order(s) synced!');
     });
   }
@@ -3290,10 +3290,10 @@ window.addEventListener('online', () => {
   setInterval(async () => {
     try {
       const raw = localStorage.getItem("mps_active_order");
-      if (!raw || !window.sb) return;
+      if (!raw || !sb) return;
       const ord = JSON.parse(raw);
       if (!ord || !ord.id) return;
-      const { data } = await window.sb.from("orders").select("items,total,status,edit_note").eq("id", ord.id).single();
+      const { data } = await sb.from("orders").select("items,total,status,edit_note").eq("id", ord.id).single();
       if (!data) return;
       const st = String(data.status || "").toUpperCase();
       if (st === "CANCELLED" || st === "REJECTED" || st === "DELIVERED") {
@@ -3428,5 +3428,19 @@ window.addEventListener('online', () => {
 })();
 </script>
 
+<script>
+(function __autoSyncVariantsBoot() {
+  let tries = 0;
+  const t = setInterval(async () => {
+    tries++;
+    if (typeof sb !== "undefined" && sb && typeof syncStoreMetaSafe === "function") {
+      clearInterval(t);
+      await syncStoreMetaSafe();
+    } else if (tries > 25) {
+      clearInterval(t);
+    }
+  }, 300);
+})();
+</script>
 </body>
 </html>
