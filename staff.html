@@ -1518,7 +1518,9 @@ function renderMgrOrders() {
     cust.style.cssText = 'font-weight:800;margin-top:4px';
 
     const addr = el('div', '', '📍 ' + o.address);
-    const payTag = el('div', '', (o.payment_method === 'UPI' ? '📲 UPI PAYMENT' : '💵 CASH ON DELIVERY') + (o.status === 'VERIFIED' || o.payment_verified ? ' · ✅ VERIFIED BY OWNER' : ' · ⏳ CALL & VERIFY'));
+    const isPickup = String(o.address || "").toLowerCase().includes("pickup");
+    const payLabel = o.payment_method === "UPI" ? "📲 UPI PAYMENT" : (isPickup ? "💵 PAY AT COUNTER" : "💵 CASH ON DELIVERY");
+    const payTag = el('div', '', payLabel + (o.status === 'VERIFIED' || o.payment_verified ? ' · ✅ VERIFIED BY OWNER' : ' · ⏳ CALL & VERIFY'));
     payTag.style.cssText = 'font-size:11px;font-weight:800;margin-bottom:6px;color:' + (o.status === 'VERIFIED' || o.payment_verified ? 'var(--green)' : 'var(--gold)');
     addr.style.cssText = 'font-size:12px;color:var(--muted);margin:3px 0 8px';
 
@@ -1543,7 +1545,9 @@ function renderMgrOrders() {
     if (o.status === 'VERIFIED') bVer.disabled = true;
     bVer.onclick = () => updateMgrOrder(String(o.id), 'VERIFIED');
 
-    const bDel = el('button', 'btn btn-green btn-sm', '🚚 Delivered');
+    const isVerified = (o.status === 'VERIFIED' || o.payment_verified);
+    const bDel = el('button', 'btn btn-green btn-sm', String(o.address || "").toLowerCase().includes("pickup") ? '✅ Picked Up / Done' : '🚚 Delivered');
+    if (!isVerified) { bDel.style.display = "none"; }
     bDel.type = 'button';
     bDel.onclick = () => updateMgrOrder(String(o.id), 'DELIVERED');
 
@@ -1555,7 +1559,10 @@ function renderMgrOrders() {
     bCan.type = 'button';
     bCan.onclick = () => { if (confirm('Cancel this order?')) updateMgrOrder(String(o.id), 'CANCELLED'); };
 
-    actions.append(bVer, bDel, bCall, bCan);
+    const bPrintOrd = el('button', 'btn btn-ghost btn-sm', '🖨️ Print Bill');
+    bPrintOrd.type = 'button';
+    bPrintOrd.onclick = () => { if (window.printMartReceipt) window.printMartReceipt({ orderNo: o.order_no, customerName: o.customer_name, payment: o.payment_method || "CASH", items: parseItems(o.items), total: o.total }); else window.print(); };
+    actions.append(bVer, bDel, bPrintOrd, bCall, bCan);
     card.append(head, cust, addr, payTag, listBox, actions);
     box.appendChild(card);
   });

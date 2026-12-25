@@ -1413,22 +1413,6 @@ async function finalConfirmOrder() {
     const totR = el('div'); totR.style.cssText = 'display:flex;justify-content:space-between;font-weight:900;color:var(--gold);margin-top:5px;border-top:1px dashed var(--border);padding-top:4px;';
     totR.append(el('span', '', 'Grand Total'), el('strong', '', '₹' + (savedOrder.total || 0)));
     billBox.appendChild(totR);
-    const hr1 = el('hr'); hr1.style.borderColor = 'var(--border)'; billBox.appendChild(hr1);
-    parseItems(savedOrder.items).forEach((i) => {
-      const r = el('div');
-      r.style.cssText = 'display:flex;justify-content:space-between';
-      r.append(el('span', '', i.qty + ' × ' + i.name), el('strong', '', fmtItemLinePrice(i)));
-      billBox.appendChild(r);
-    });
-    const hr2 = el('hr'); hr2.style.borderColor = 'var(--border)'; billBox.appendChild(hr2);
-    const totRow = el('div');
-    totRow.style.cssText = 'display:flex;justify-content:space-between;font-size:15px;color:var(--gold);font-weight:800';
-    totRow.append(el('span', '', 'Total'), el('span', '', fmtOrderGrandTotal(savedOrder.items, savedOrder.total)));
-    billBox.appendChild(totRow);
-    if (savedOrder.payment_method === 'UPI') {
-      appendUpiPaymentBox(billBox, savedOrder.total, 'Order #' + savedOrder.order_no);
-    }
-
     document.getElementById('confirmModal').classList.remove('hidden');
   } catch (err) {
     document.getElementById('reviewModal').classList.add('hidden');
