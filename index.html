@@ -3379,7 +3379,7 @@ window.addEventListener('online', () => {
               cart[vKey] = {
                 id: vKey,
                 product_id: prod.id,
-                name: prod.name + " (" + chosen.variant_name + ")",
+                name: prod.name + " (" + (String(chosen.variant_name).startsWith("₹") ? chosen.variant_name + " Pack" : chosen.variant_name) + ")",
                 price: Math.round(Number(chosen.price) || 0),
                 qty: 0
               };
