@@ -2567,6 +2567,12 @@ function renderMgrSettings() {
 loadSavedProfile();
 
 function updateCancelCountdown() {
+  const _st = String((typeof activeOrder !== "undefined" && activeOrder && activeOrder.status) || "NEW").toUpperCase();
+  if (_st !== "NEW" && _st !== "PENDING") {
+    const _cb = document.getElementById("custCancelTriggerBtn");
+    if (_cb) _cb.classList.add("hidden");
+    return;
+  }
   const cBtn = document.getElementById('custCancelTriggerBtn');
   if (!cBtn) return;
   if (!activeOrder || !activeOrder.created_at) {
@@ -2599,6 +2605,16 @@ function closeCustCancelModal() {
 }
 
 async function confirmCustCancel() {
+  if (window.sb && typeof activeOrder !== "undefined" && activeOrder && activeOrder.id) {
+    const { data: chk } = await window.sb.from("orders").select("status").eq("id", activeOrder.id).single();
+    const liveSt = String((chk && chk.status) || "").toUpperCase();
+    if (liveSt && liveSt !== "NEW" && liveSt !== "PENDING") {
+      document.getElementById("custCancelModal")?.classList.add("hidden");
+      document.getElementById("custCancelTriggerBtn")?.classList.add("hidden");
+      showToast("⚠️ Order already verified by store owner — cannot be cancelled now.");
+      return;
+    }
+  }
   if (!activeOrder) return;
   const btn = document.getElementById('confirmCustCancelBtn');
   btn.disabled = true;
