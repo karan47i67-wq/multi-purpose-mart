@@ -2172,7 +2172,20 @@ async function runBulkImport() {
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) { showToast('Paste items first (e.g. Aashirvaad Atta 5kg - 240)'); return; }
 
-  const validCats = ['Grocery', 'Stationery', 'Cosmetics', 'Gifts & Toys', 'Household', 'Services', 'General'];
+  const validCats = (function(){
+  const base = ["Biscuits & Cookies","Cooking Oil & Ghee","Soaps & Bodywash","Chips & Snacks","Atta, Rice & Dal","Tea, Coffee & Milk","Cold Drinks & Juices","Masala & Spices","Shampoo & Hair Oil","Toothpaste & Oral Care","Detergent & Cleaning","Sauces, Noodles & Jam","Baby Care & Diapers","Stationery & Books","Cosmetics & Grooming","Gifts, Toys & General","Household","Dairy & Bakery","Grocery"];
+  try {
+    (JSON.parse(localStorage.getItem("mart_custom_cats")||"[]")).forEach(c => { if (c && !base.includes(c)) base.push(c); });
+    if (typeof martCategories !== "undefined" && Array.isArray(martCategories)) {
+      martCategories.forEach(c => { const n = typeof c==="string"?c:(c&&c.name); if (n && !base.includes(n)) base.push(n); });
+    }
+    if (typeof allProducts !== "undefined" && Array.isArray(allProducts)) {
+      allProducts.forEach(p => { if (p && p.category && !base.includes(p.category)) base.push(p.category); });
+    }
+  } catch(e){}
+  base.push("+ Add New Category...");
+  return base;
+})();
   const batch = [];
   let skipped = 0;
 
