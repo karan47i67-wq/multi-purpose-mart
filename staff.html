@@ -2675,7 +2675,86 @@ setInterval(() => {
     btnHolder.appendChild(vb);
   });
 }, 1200);
-<\/script></body></html>`);
+<\/script>
+<script>
+(function syncAllCategoriesAndInstantSave() {
+  const BASE_CATS = ["Biscuits & Cookies","Cooking Oil & Ghee","Soaps & Bodywash","Chips & Snacks","Atta, Rice & Dal","Tea, Coffee & Milk","Cold Drinks & Juices","Masala & Spices","Stationery & Books","Cosmetics & Grooming","Household & Cleaning","Dairy & Bakery","Personal Care","Grocery"];
+
+  function getUnifiedCategories() {
+    const set = new Set(BASE_CATS);
+    try {
+      const saved = JSON.parse(localStorage.getItem("mart_custom_cats") || "[]");
+      saved.forEach(c => { if (c && String(c).trim()) set.add(String(c).trim()); });
+    } catch (e) {}
+    if (typeof allProducts !== "undefined" && Array.isArray(allProducts)) {
+      allProducts.forEach(p => { if (p && p.category && String(p.category).trim()) set.add(String(p.category).trim()); });
+    }
+    if (typeof martCategories !== "undefined" && Array.isArray(martCategories)) {
+      martCategories.forEach(c => {
+        const nm = typeof c === "string" ? c : (c && c.name);
+        if (nm && String(nm).trim()) set.add(String(nm).trim());
+      });
+    }
+    return Array.from(set);
+  }
+
+  function populateCategorySelects() {
+    const cats = getUnifiedCategories();
+    document.querySelectorAll("select").forEach(sel => {
+      const idOrName = (sel.id + " " + sel.name + " " + sel.className).toLowerCase();
+      const hasCatOption = Array.from(sel.options).some(o => BASE_CATS.includes(o.value) || BASE_CATS.includes(o.text));
+      if (!idOrName.includes("cat") && !hasCatOption) return;
+      if (sel.dataset.catSynced === String(cats.length)) return;
+      const prevVal = sel.value;
+      sel.innerHTML = "";
+      cats.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        sel.appendChild(opt);
+      });
+      const addOpt = document.createElement("option");
+      addOpt.value = "__NEW_CAT__";
+      addOpt.textContent = "+ Add New Category...";
+      sel.appendChild(addOpt);
+
+      if (prevVal && prevVal !== "__NEW_CAT__" && cats.includes(prevVal)) {
+        sel.value = prevVal;
+      }
+      sel.dataset.catSynced = String(cats.length);
+
+      if (!sel.dataset.newCatBound) {
+        sel.dataset.newCatBound = "1";
+        sel.addEventListener("change", async () => {
+          if (sel.value === "__NEW_CAT__") {
+            const custom = prompt("Enter New Category Name (will show on Customer & Staff app):");
+            if (custom && custom.trim()) {
+              const clean = custom.trim();
+              try {
+                const arr = JSON.parse(localStorage.getItem("mart_custom_cats") || "[]");
+                if (!arr.includes(clean)) { arr.push(clean); localStorage.setItem("mart_custom_cats", JSON.stringify(arr)); }
+                if (window.sb) {
+                  await window.sb.from("categories").upsert({ name: clean, sort_order: 99 }, { onConflict: "name" }).catch(() => {});
+                }
+              } catch (e) {}
+              delete sel.dataset.catSynced;
+              populateCategorySelects();
+              sel.value = clean;
+              if (typeof showToast === "function") showToast("✅ Category added: " + clean);
+            } else {
+              sel.value = cats[0] || "Grocery";
+            }
+          }
+        });
+      }
+    });
+  }
+
+  setInterval(populateCategorySelects, 1000);
+})();
+</script>
+
+</body></html>`);
     w.document.close();
   };
   p2.append(h2, sub, qrBox, urlTxt, el("div", "", ""), bPrint);

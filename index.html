@@ -3399,5 +3399,33 @@ window.addEventListener('online', () => {
 })();
 </script>
 
+
+<script>
+(function ensureAllCategoriesOnCustomerBar() {
+  setInterval(() => {
+    const bar = document.getElementById("catBar") || document.querySelector(".cat-bar, .categories");
+    if (!bar || typeof allProducts === "undefined" || !Array.isArray(allProducts)) return;
+    const existing = new Set(Array.from(bar.querySelectorAll("button")).map(b => b.textContent.trim()));
+    const productCats = Array.from(new Set(allProducts.map(p => p && p.category && String(p.category).trim()).filter(Boolean)));
+    productCats.forEach(c => {
+      if (!existing.has(c)) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-pill btn btn-ghost btn-sm";
+        btn.textContent = c;
+        btn.onclick = () => {
+          bar.querySelectorAll("button").forEach(x => x.classList.remove("active", "btn-gold"));
+          btn.classList.add("active", "btn-gold");
+          if (typeof currentCategory !== "undefined") { currentCategory = c; }
+          if (typeof resetAndRender === "function") resetAndRender();
+          else if (typeof renderGrid === "function") renderGrid();
+        };
+        bar.appendChild(btn);
+      }
+    });
+  }, 1500);
+})();
+</script>
+
 </body>
 </html>
