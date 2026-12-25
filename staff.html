@@ -1493,6 +1493,7 @@ async function verifyPinSubmit(e) {
     }
     if (ok) {
       managerPin = pin;
+      try { localStorage.setItem("mps_trusted_pin", pin); } catch (e) {}
       sessionStorage.removeItem('mps_pin_fails');
       const pm = document.getElementById('pinModal');
       if (pm) { pm.classList.add('hidden'); pm.style.display = 'none'; }
@@ -4172,6 +4173,47 @@ window.nvAddOption = async function(label, price) {
       window.__donePopTimer = setTimeout(() => { box.style.display = "none"; }, 2800);
     }
   };
+})();
+</script>
+
+
+<script>
+(function instantTrustedDeviceLogin() {
+  function tryAutoUnlock() {
+    const saved = localStorage.getItem("mps_trusted_pin");
+    if (!saved) return;
+    const pm = document.getElementById("pinModal");
+    if (!pm || pm.classList.contains("hidden")) return;
+    if (typeof sb === "undefined" || !sb) { setTimeout(tryAutoUnlock, 150); return; }
+    managerPin = saved;
+    pm.classList.add("hidden");
+    pm.style.display = "none";
+    const sv = document.getElementById("storeView") || document.getElementById("customerView");
+    if (sv) sv.classList.add("hidden");
+    const mv = document.getElementById("managerView");
+    if (mv) { mv.classList.remove("hidden"); mv.style.display = "block"; }
+    if (typeof refreshManagerData === "function") refreshManagerData();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tryAutoUnlock);
+  else tryAutoUnlock();
+
+  setInterval(() => {
+    const hdr = document.querySelector("header, .topbar, .nav-bar");
+    if (!hdr || document.getElementById("mpsLockBtn")) return;
+    const mv = document.getElementById("managerView");
+    if (!mv || mv.classList.contains("hidden")) return;
+    const lb = document.createElement("button");
+    lb.id = "mpsLockBtn";
+    lb.type = "button";
+    lb.className = "btn btn-ghost btn-sm";
+    lb.style.cssText = "margin-left:8px;font-size:11px;padding:4px 10px;";
+    lb.textContent = "🔒 Lock";
+    lb.onclick = () => {
+      localStorage.removeItem("mps_trusted_pin");
+      location.reload();
+    };
+    hdr.appendChild(lb);
+  }, 1200);
 })();
 </script>
 
