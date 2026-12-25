@@ -24,7 +24,7 @@
     box.style.cssText = "width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0;text-align:left;";
 
     let mode = (initialList && initialList.length > 0)
-      ? (initialList.every(x => /^₹s*d+/.test(String(x.variant_name).trim())) ? "RATE" : "WEIGHT")
+      ? (initialList.every(x => String(x.variant_name || "").trim().startsWith("₹")) ? "RATE" : "WEIGHT")
       : "NONE";
     let items = Array.isArray(initialList)
       ? initialList.map(x => ({ name: x.variant_name, price: Number(x.price) }))
