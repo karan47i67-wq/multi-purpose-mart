@@ -35,7 +35,7 @@
         <div class="mp-stat"><small>TODAY SALE</small><strong id="mpSale">₹0</strong></div>
         <div class="mp-stat"><small>NET PROFIT</small><strong id="mpProfit" style="color:#16a34a;">₹0</strong></div>
         <div class="mp-stat"><small>CASH / UPI / UDHAAR</small><strong id="mpModes" style="font-size:13px;">₹0 / ₹0 / ₹0</strong></div>
-        <div class="mp-stat"><small>LOW STOCK ITEMS (&le;5)</small><strong id="mpLow" style="color:#dc2626;">0</strong></div>
+        <div class="mp-stat"><small>STOCK STATUS</small><strong id="mpLow" style="color:#16a34a;">&infin; Unlimited</strong></div>
       </div>
       <form id="mpAddForm" class="mp-form">
         <input type="hidden" id="mpId" />
@@ -43,7 +43,7 @@
         <input type="text" id="mpCat" placeholder="Category (e.g. Grocery)" />
         <input type="number" step="0.01" id="mpCost" placeholder="Cost Price (₹)" />
         <input type="number" step="0.01" id="mpPrice" placeholder="Sell Price (₹) *" required />
-        <input type="number" id="mpStock" placeholder="Stock Qty *" required />
+        <input type="hidden" id="mpStock" value="999999" />
         <input type="file" id="mpPhoto" accept="image/*" />
         <button type="submit" class="mp-btn" id="mpSaveBtn">Save Item + Photo</button>
       </form>
@@ -97,7 +97,7 @@
     document.getElementById('mpSale').textContent = '₹' + sale.toFixed(0);
     document.getElementById('mpProfit').textContent = '₹' + profit.toFixed(0);
     document.getElementById('mpModes').textContent = `₹${cash.toFixed(0)} / ₹${upi.toFixed(0)} / ₹${udhaar.toFixed(0)}`;
-    document.getElementById('mpLow').textContent = cachedList.filter(p => Number(p.stock_qty || 0) <= 5).length;
+    document.getElementById('mpLow').innerHTML = "&infin; Unlimited (" + cachedList.length + ")";
   }
 
   function renderRows(list) {
@@ -108,7 +108,7 @@
         <td><strong>${p.name}</strong><br><small style="color:#64748b">${p.category || 'General'}</small></td>
         <td>₹${p.cost_price || 0}</td>
         <td><strong>₹${p.price}</strong></td>
-        <td style="font-weight:700;color:${Number(p.stock_qty) <= 5 ? '#dc2626' : '#16a34a'}">${p.stock_qty ?? 0}</td>
+        <td style="font-weight:700;color:#16a34a;">&infin; Unlimited</td>
         <td><button type="button" onclick="window.__mpEdit('${p.id}')" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;cursor:pointer;">Edit</button></td>
       </tr>
     `).join('');
@@ -122,7 +122,7 @@
     document.getElementById('mpCat').value = p.category || '';
     document.getElementById('mpCost').value = p.cost_price || 0;
     document.getElementById('mpPrice').value = p.price;
-    document.getElementById('mpStock').value = p.stock_qty ?? 0;
+    document.getElementById('mpStock').value = 999999;
   };
 
   document.getElementById('mpSearch').addEventListener('input', (e) => {
@@ -147,7 +147,7 @@
         p_category: document.getElementById('mpCat').value.trim() || 'General',
         p_cost_price: Number(document.getElementById('mpCost').value || 0),
         p_price: Number(document.getElementById('mpPrice').value),
-        p_stock_qty: parseInt(document.getElementById('mpStock').value || '0', 10),
+        p_stock_qty: 999999,
         p_image_url: imgUrl
       });
       if (error) throw error;
