@@ -106,21 +106,27 @@
       price: Number(v.price)
     })).filter(v => v.name && v.price > 0);
 
-    const { error: rpcErr } = await sb.rpc("mart_replace_product_variants", {
-      p_pin: typeof managerPin !== "undefined" ? managerPin : "",
-      p_product_id: Number(productId),
-      p_variants: cleanList
-    });
+    const numId = Number(productId);
+    let savedOk = false;
+    if (!Number.isNaN(numId)) {
+      const { error: rpcErr } = await sb.rpc("mart_replace_product_variants", {
+        p_pin: typeof managerPin !== "undefined" ? managerPin : "",
+        p_product_id: numId,
+        p_variants: cleanList
+      });
+      if (!rpcErr) savedOk = true;
+    }
 
-    if (rpcErr) {
+    if (!savedOk) {
       await sb.from("product_variants").delete().eq("product_id", productId);
       if (cleanList.length > 0) {
-        await sb.from("product_variants").insert(cleanList.map(v => ({
+        const { error: insErr } = await sb.from("product_variants").insert(cleanList.map(v => ({
           product_id: productId,
           variant_name: v.name,
           price: v.price,
           stock_qty: 999999
         })));
+        if (insErr && typeof showToast === "function") showToast("⚠️ Variant Save Error: " + insErr.message);
       }
     }
     await loadAllVariants();
@@ -264,7 +270,7 @@
       });
     }
     setInterval(drawPills, 700);
-    setInterval(async () => { await loadAllVariants(); drawPills(); }, 6000);
+    setInterval(async () => { await loadAllVariants(); drawPills(); }, 4000);
   }
 
   let tries = 0;
