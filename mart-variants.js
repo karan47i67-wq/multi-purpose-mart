@@ -101,18 +101,26 @@
 
   async function saveProductVariantsToDB(productId, variantsList) {
     if (typeof sb === "undefined" || !sb || !productId) return;
-    const delRes = await sb.from("product_variants").delete().eq("product_id", productId);
-    if (delRes.error) console.error("Variant delete err:", delRes.error);
-    if (variantsList && variantsList.length > 0) {
-      const rows = variantsList.map(v => ({
-        product_id: productId,
-        variant_name: String(v.name).trim(),
-        price: Number(v.price),
-        stock_qty: 999999
-      }));
-      const insRes = await sb.from("product_variants").insert(rows);
-      if (insRes.error && typeof showToast === "function") {
-        showToast("⚠️ DB Error: " + insRes.error.message);
+    const cleanList = (variantsList || []).map(v => ({
+      name: String(v.name).trim(),
+      price: Number(v.price)
+    })).filter(v => v.name && v.price > 0);
+
+    const { error: rpcErr } = await sb.rpc("mart_replace_product_variants", {
+      p_pin: typeof managerPin !== "undefined" ? managerPin : "",
+      p_product_id: Number(productId),
+      p_variants: cleanList
+    });
+
+    if (rpcErr) {
+      await sb.from("product_variants").delete().eq("product_id", productId);
+      if (cleanList.length > 0) {
+        await sb.from("product_variants").insert(cleanList.map(v => ({
+          product_id: productId,
+          variant_name: v.name,
+          price: v.price,
+          stock_qty: 999999
+        })));
       }
     }
     await loadAllVariants();
@@ -205,7 +213,15 @@
         if (!titleEl) return;
         const prod = allProducts.find(p => String(p.name).trim() === titleEl.textContent.trim());
         const vars = prod ? vMap[String(prod.id)] : null;
-        if (!vars || vars.length === 0) return;
+        if (!vars || vars.length === 0) {
+          const oldBar = card.querySelector(".mv-pill-bar");
+          if (oldBar) {
+            oldBar.remove();
+            const pEl = Array.from(card.querySelectorAll("div,span,strong")).find(el => el.children.length === 0 && /^₹s*d+/.test(el.textContent.trim()));
+            if (pEl) pEl.textContent = "₹" + Math.round(Number(prod.price) || 0);
+          }
+          return;
+        }
 
         const bar = document.createElement("div");
         bar.className = "mv-pill-bar"; bar.dataset.sig = sig;
