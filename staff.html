@@ -273,6 +273,7 @@ window.makePureOfflineQR = function(text, size) {
 };
 </script>
 
+<style>button[data-photo-toggle]{display:none!important;}</style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -527,7 +528,7 @@ let cart = {};
 let soundMuted = false;
 let audioCtx = null;
 let storeOpen = true;
-let showPhotos = false;
+let showPhotos = true;
 let activeOrder = null;
 let managerPin = '';
 let mgrOrders = [];
@@ -795,7 +796,7 @@ renderActiveBanner();
         document.getElementById('closedBanner').classList.toggle('hidden', storeOpen);
       }
       if (false) {
-        showPhotos = false;
+        showPhotos = true;
       }
     } catch (e) {}
 
@@ -2425,7 +2426,7 @@ function renderMgrSettings() {
   bOpen.type = 'button'; bOpen.onclick = async () => { await sb.rpc('mart_update_settings', { p_pin: managerPin, p_open: true, p_new_pin: null }); storeOpen = true; showToast('Store is OPEN'); };
   const bClose = el('button', 'btn btn-danger btn-sm', '✕ Set Store CLOSED');
   bClose.type = 'button'; bClose.onclick = async () => { await sb.rpc('mart_update_settings', { p_pin: managerPin, p_open: false, p_new_pin: null }); storeOpen = false; showToast('Store is CLOSED'); };
-  const bPhOn = el('button', 'btn btn-gold btn-sm', '🖼️ Photos ON');
+  const bPhOn = el("span", "", ""); bPhOn.style.display = "none";
   bPhOn.type = 'button';
   bPhOn.onclick = async () => {
     await fetch(SB_URL + '/rest/v1/store_settings?on_conflict=id', {
@@ -2436,7 +2437,7 @@ function renderMgrSettings() {
     showPhotos = true;
     showPhotoConfirmPopup('🖼️ Customer Photos Turned ON!', 'All uploaded product photos are now visible live on the Customer Store Page.');
   };
-  const bPhOff = el('button', 'btn btn-ghost btn-sm', '🚫 Photos OFF');
+  const bPhOff = el("span", "", ""); bPhOff.style.display = "none";
   bPhOff.type = 'button';
   bPhOff.onclick = async () => {
     await fetch(SB_URL + '/rest/v1/store_settings?on_conflict=id', {
@@ -2444,7 +2445,7 @@ function renderMgrSettings() {
       headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify({ id: 1, show_photos: false, updated_at: new Date().toISOString() })
     });
-    showPhotos = false;
+    showPhotos = true;
     showPhotoConfirmPopup('🚫 Customer Photos Turned OFF', 'Customer Store Page is now showing clean Text & Price cards only.');
   };
   row.append(bOpen, bClose, bPhOn, bPhOff);
@@ -2594,7 +2595,7 @@ async function pollCustomerActiveOrder() {
         if (cb) cb.classList.toggle('hidden', storeOpen);
       }
       if (cfg && typeof cfg.show_photos === 'boolean' && cfg.show_photos !== showPhotos) {
-        showPhotos = false;
+        showPhotos = true;
         renderGrid();
       }
     } catch (e) {}
@@ -3191,7 +3192,7 @@ async function saveEditedProduct() {
 
 // === 100% CLEAN UNIFIED STORE ENGINE (NO DUPLICATES, ZERO ERRORS) ===
 var cfg = window.cfg || {};
-showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+showPhotos = true;
 let martCategories = [];
 let martVariantsMap = {};
 let activeBrandFilter = 'All';
@@ -3507,15 +3508,15 @@ function openVariantPickerForPos(p) {
 
 
 // === PERMANENT PHOTO OFF LOCK (NEVER AUTO-ON ON LOGIN/RELOAD) ===
-showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+showPhotos = true;
 if (typeof syncMartPhotoSetting === 'function') {
   syncMartPhotoSetting = async function() {
-    showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+    showPhotos = true;
   };
 }
 const _noPhotoGrid = renderGrid;
 renderGrid = function() {
-  showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+  showPhotos = true;
   _noPhotoGrid();
   if (!showPhotos) {
     document.querySelectorAll('.card-img').forEach(el => el.remove());
@@ -3603,11 +3604,11 @@ document.addEventListener('change', () => setTimeout(fixCheckoutLabelsAndPhone, 
 
 
 // === STRICT OWNER-UPLOADED PHOTOS ONLY (OFF BY DEFAULT + CONFIRM POPUP) ===
-showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+showPhotos = true;
 
 const _strictPhotoGrid = renderGrid;
 renderGrid = function() {
-  showPhotos = (localStorage.getItem('mart_photos_enabled') === 'true');
+  showPhotos = true;
   _strictPhotoGrid();
   const grid = document.getElementById('productGrid');
   if (!grid) return;
@@ -3641,7 +3642,7 @@ document.addEventListener('click', function(e) {
     }
   } else if (txt.includes('Photos OFF')) {
     localStorage.setItem('mart_photos_enabled', 'false');
-    showPhotos = false;
+    showPhotos = true;
   }
 }, true);
 
@@ -3654,7 +3655,7 @@ document.addEventListener('click', function(e) {
     });
     const rows = await r.json();
     if (Array.isArray(rows) && rows[0] && typeof rows[0].show_photos === 'boolean') {
-      showPhotos = rows[0].show_photos;
+      showPhotos = true;
       localStorage.setItem('mart_photos_enabled', String(showPhotos));
       if (typeof resetAndRender === 'function') resetAndRender();
     }
