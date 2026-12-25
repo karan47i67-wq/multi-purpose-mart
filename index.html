@@ -3325,80 +3325,6 @@ window.addEventListener('online', () => {
 </script>
 
 
-<style>
-  .mart-var-pills { display:flex; gap:5px; flex-wrap:wrap; margin:6px 0 4px; }
-  .mart-var-pill { border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; border-radius:999px; padding:3px 9px; font-size:11px; font-weight:700; cursor:pointer; transition:all 0.15s; }
-  .mart-var-pill.active { border-color:#16a34a; background:#dcfce7; color:#15803d; font-weight:800; }
-</style>
-<script>
-(function enableCustomerVariantPills() {
-  const selectedVarByProd = {};
-  setInterval(() => {
-    if (typeof martVariantsMap === "undefined" || typeof allProducts === "undefined") return;
-    document.querySelectorAll("#productGrid > div").forEach(card => {
-      if (card.querySelector(".mart-var-pills")) return;
-      const titleEl = Array.from(card.querySelectorAll("div, h3, h4, strong")).find(el => allProducts.some(p => String(p.name).trim() === el.textContent.trim()));
-      if (!titleEl) return;
-      const baseName = titleEl.textContent.trim();
-      const prod = allProducts.find(p => String(p.name).trim() === baseName);
-      if (!prod) return;
-      const vars = martVariantsMap[String(prod.id)];
-      if (!vars || vars.length === 0) return;
-
-      card.dataset.variantsRendered = "1";
-      const pillRow = document.createElement("div");
-      pillRow.className = "mart-var-pills";
-
-      const priceEl = Array.from(card.querySelectorAll("div, span, strong")).find(el => /^₹s*d+/.test(el.textContent.trim()));
-      const addBtn = Array.from(card.querySelectorAll("button")).find(b => b.textContent.includes("Add"));
-
-      function selectVariant(v, btnEl) {
-        selectedVarByProd[prod.id] = v;
-        pillRow.querySelectorAll(".mart-var-pill").forEach(x => x.classList.remove("active"));
-        if (btnEl) btnEl.classList.add("active");
-        if (priceEl) priceEl.textContent = "₹" + Math.round(Number(v.price) || 0);
-      }
-
-      vars.forEach((v, idx) => {
-        const pb = document.createElement("button");
-        pb.type = "button";
-        pb.className = "mart-var-pill" + (idx === 0 ? " active" : "");
-        pb.textContent = v.variant_name;
-        pb.onclick = (e) => { e.stopPropagation(); selectVariant(v, pb); };
-        pillRow.appendChild(pb);
-        if (idx === 0) selectVariant(v, pb);
-      });
-
-      if (addBtn) {
-        const origClick = addBtn.onclick;
-        addBtn.onclick = (e) => {
-          e.stopPropagation();
-          const chosen = selectedVarByProd[prod.id] || vars[0];
-          const vKey = String(prod.id) + "_v_" + chosen.id;
-          if (typeof cart !== "undefined") {
-            if (!cart[vKey]) {
-              cart[vKey] = {
-                id: vKey,
-                product_id: prod.id,
-                name: prod.name + " (" + (String(chosen.variant_name).startsWith("₹") ? chosen.variant_name + " Pack" : chosen.variant_name) + ")",
-                price: Math.round(Number(chosen.price) || 0),
-                qty: 0
-              };
-            }
-            cart[vKey].qty += 1;
-            if (typeof updateCartBar === "function") updateCartBar();
-            if (typeof showToast === "function") showToast("Added " + prod.name + " (" + chosen.variant_name + ")");
-          } else if (origClick) {
-            origClick(e);
-          }
-        };
-      }
-
-      titleEl.insertAdjacentElement("afterend", pillRow);
-    });
-  }, 900);
-})();
-</script>
 
 
 <script>
@@ -3442,5 +3368,119 @@ window.addEventListener('online', () => {
   }, 300);
 })();
 </script>
+
+<style id="martVariantStepperCss">
+  .mvs-list { display:flex; flex-direction:column; gap:5px; margin:7px 0 4px; width:100%; }
+  .mvs-row { display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:4px 8px; font-size:12px; }
+  .mvs-lbl { font-weight:800; color:#0f172a; }
+  .mvs-price { font-weight:800; color:#16a34a; margin-left:4px; }
+  .mvs-ctrl { display:flex; align-items:center; gap:6px; }
+  .mvs-btn { width:24px; height:24px; border-radius:6px; border:1px solid #cbd5e1; background:#fff; color:#0f172a; font-weight:900; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
+  .mvs-btn.plus { background:#16a34a; border-color:#16a34a; color:#fff; }
+  .mvs-qty { min-width:16px; text-align:center; font-weight:900; font-size:12px; color:#0f172a; }
+</style>
+<script>
+(function enableIndependentVariantCounters() {
+  function fmtVarLabel(vName) {
+    const s = String(vName || "").trim();
+    return s.startsWith("₹") ? (s + " Pack") : s;
+  }
+
+  function renderAllVariantSteppers() {
+    if (typeof martVariantsMap === "undefined" || typeof allProducts === "undefined") return;
+    document.querySelectorAll("#productGrid > div").forEach(card => {
+      const titleEl = Array.from(card.querySelectorAll("div, h3, h4, strong")).find(el =>
+        el.children.length === 0 && allProducts.some(p => String(p.name).trim() === el.textContent.trim())
+      );
+      if (!titleEl) return;
+      const prod = allProducts.find(p => String(p.name).trim() === titleEl.textContent.trim());
+      if (!prod) return;
+      const vars = martVariantsMap[String(prod.id)];
+      if (!vars || vars.length === 0) return;
+
+      // Hide generic single-price Add button on cards that have multi-pack/weight steppers
+      Array.from(card.querySelectorAll("button")).forEach(b => {
+        if (!b.classList.contains("mvs-btn") && (b.textContent.includes("Add") || b.textContent.trim() === "+" || b.textContent.trim() === "−")) {
+          b.style.display = "none";
+        }
+      });
+
+      let listEl = card.querySelector(".mvs-list");
+      if (!listEl) {
+        listEl = document.createElement("div");
+        listEl.className = "mvs-list";
+        titleEl.insertAdjacentElement("afterend", listEl);
+      }
+
+      listEl.innerHTML = "";
+      vars.forEach(v => {
+        const vKey = String(prod.id) + "_v_" + v.id;
+        const curQty = (typeof cart !== "undefined" && cart[vKey]) ? Number(cart[vKey].qty || 0) : 0;
+        const pr = Math.round(Number(v.price) || 0);
+        const label = fmtVarLabel(v.variant_name);
+
+        const row = document.createElement("div");
+        row.className = "mvs-row";
+
+        const left = document.createElement("div");
+        const nmSpan = document.createElement("span");
+        nmSpan.className = "mvs-lbl";
+        nmSpan.textContent = v.variant_name;
+        left.appendChild(nmSpan);
+        if (!String(v.variant_name).trim().startsWith("₹")) {
+          const prSpan = document.createElement("span");
+          prSpan.className = "mvs-price";
+          prSpan.textContent = "· ₹" + pr;
+          left.appendChild(prSpan);
+        }
+
+        const ctrl = document.createElement("div");
+        ctrl.className = "mvs-ctrl";
+
+        const bMinus = document.createElement("button");
+        bMinus.type = "button";
+        bMinus.className = "mvs-btn";
+        bMinus.textContent = "−";
+        bMinus.onclick = (e) => {
+          e.stopPropagation();
+          if (typeof cart === "undefined" || !cart[vKey]) return;
+          cart[vKey].qty -= 1;
+          if (cart[vKey].qty <= 0) delete cart[vKey];
+          if (typeof playSound === "function") playSound("tap");
+          if (typeof updateCartBar === "function") updateCartBar();
+          renderAllVariantSteppers();
+        };
+
+        const qTxt = document.createElement("span");
+        qTxt.className = "mvs-qty";
+        qTxt.textContent = String(curQty);
+
+        const bPlus = document.createElement("button");
+        bPlus.type = "button";
+        bPlus.className = "mvs-btn plus";
+        bPlus.textContent = "+";
+        bPlus.onclick = (e) => {
+          e.stopPropagation();
+          if (typeof cart === "undefined") return;
+          if (!cart[vKey]) {
+            cart[vKey] = { id: vKey, product_id: prod.id, name: prod.name + " (" + label + ")", price: pr, qty: 0 };
+          }
+          cart[vKey].qty += 1;
+          if (typeof playSound === "function") playSound("tap");
+          if (typeof updateCartBar === "function") updateCartBar();
+          renderAllVariantSteppers();
+        };
+
+        ctrl.append(bMinus, qTxt, bPlus);
+        row.append(left, ctrl);
+        listEl.appendChild(row);
+      });
+    });
+  }
+
+  setInterval(renderAllVariantSteppers, 700);
+})();
+</script>
+
 </body>
 </html>

@@ -4033,6 +4033,7 @@ window.saveEditedOrder = async function() {
       <input id="nvPrice" class="input" type="number" step="0.01" placeholder="₹ Rate" />
       <button type="button" class="btn btn-gold btn-sm" onclick="nvAddOption(document.getElementById('nvName').value, Number(document.getElementById('nvPrice').value||0))">+ Add</button>
     </div>
+    <button type="button" class="btn btn-green w-full" style="margin-top:10px;" onclick="document.getElementById('nativeVarModal').classList.add('hidden');showToast('Variants Saved & Live!')">✓ Done & Save</button>
   </div>
 </div>
 <script>
@@ -4186,5 +4187,54 @@ window.nvAddOption = async function(label, price) {
   }, 300);
 })();
 </script>
+
+<div id="posVarPickModal" class="modal-bg hidden" style="z-index:99999;" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal" style="max-width:360px;text-align:center;">
+    <h3 id="posVarPickTitle" style="margin:0 0 8px;color:var(--gold);">Select Pack / Weight</h3>
+    <div id="posVarPickBtns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;"></div>
+    <button type="button" class="btn btn-ghost w-full btn-sm" onclick="document.getElementById('posVarPickModal').classList.add('hidden')">Cancel</button>
+  </div>
+</div>
+<script>
+(function enablePosVariantBilling() {
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest("#posSearchList button, #mgrPosList button");
+    if (!btn || typeof allProducts === "undefined" || typeof martVariantsMap === "undefined") return;
+    const row = btn.closest("div");
+    if (!row) return;
+    const txt = row.textContent || "";
+    const prod = allProducts.find(p => p && p.name && txt.includes(p.name.trim()));
+    if (!prod) return;
+    const vars = martVariantsMap[String(prod.id)];
+    if (!vars || vars.length === 0) return;
+
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    const modal = document.getElementById("posVarPickModal");
+    const grid = document.getElementById("posVarPickBtns");
+    document.getElementById("posVarPickTitle").textContent = prod.name;
+    grid.innerHTML = "";
+    vars.forEach(v => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-gold";
+      b.textContent = v.variant_name + " (₹" + Math.round(Number(v.price)||0) + ")";
+      b.onclick = () => {
+        const key = String(prod.id) + "_v_" + v.id;
+        const lbl = String(v.variant_name).startsWith("₹") ? v.variant_name + " Pack" : v.variant_name;
+        if (typeof posCart !== "undefined") {
+          if (!posCart[key]) posCart[key] = { id: key, name: prod.name + " (" + lbl + ")", price: Math.round(Number(v.price)||0), qty: 0 };
+          posCart[key].qty += 1;
+          if (typeof renderMgrPos === "function") renderMgrPos();
+        }
+        modal.classList.add("hidden");
+      };
+      grid.appendChild(b);
+    });
+    modal.classList.remove("hidden");
+  }, true);
+})();
+</script>
+
 </body>
 </html>
