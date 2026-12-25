@@ -155,6 +155,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <style>button[data-photo-toggle]{display:none!important;}</style>
+<style id="martAutoFitPhotoCss">
+  .prod-img, .item-img, .card img, .p-img {
+    object-fit: contain !important;
+    background: #f8fafc !important;
+    padding: 6px !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+  }
+</style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -949,7 +958,7 @@ function openWeightPicker(p) {
   const weights = [
     { label: '250g (Paaiya)', mult: 0.25 },
     { label: '500g (Adha Kilo)', mult: 0.5 },
-    { label: '750g', mult: 0.75 },
+    { label: '750g', mult: 0.68 },
     { label: '1kg', mult: 1 },
     { label: '2kg', mult: 2 }
   ];

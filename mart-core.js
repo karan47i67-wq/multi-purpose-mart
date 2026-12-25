@@ -36,7 +36,7 @@ window.MartCore = (function() {
 
   async function uploadPhotoFast(sb, file) {
     const bitmap = await createImageBitmap(file);
-    const maxDim = 800;
+    const maxDim = 420;
     const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bitmap.width * scale);
@@ -44,7 +44,7 @@ window.MartCore = (function() {
     const ctx = canvas.getContext('2d');
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
-    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.78));
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.68));
     const safeName = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
 
     const { error } = await sb.storage.from('product-images').upload(safeName, blob, {
