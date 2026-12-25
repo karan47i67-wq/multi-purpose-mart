@@ -21,7 +21,7 @@
   function buildVariantSelectorUI(prefix, initialList) {
     const box = document.createElement("div");
     box.id = prefix + "_varBox";
-    box.style.cssText = "background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0;";
+    box.style.cssText = "width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0;text-align:left;";
 
     let mode = (initialList && initialList.length > 0)
       ? (String(initialList[0].variant_name).startsWith("₹") ? "RATE" : "WEIGHT")
@@ -31,21 +31,21 @@
       : [];
 
     box.innerHTML =
-      '<div style="font-size:12px;font-weight:800;color:var(--gold);margin-bottom:6px;">Add Variants / Options?</div>' +
-      '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
-        '<button type="button" data-m="NONE" class="btn btn-sm" style="flex:1;">No (Single Price)</button>' +
-        '<button type="button" data-m="RATE" class="btn btn-sm" style="flex:1;">💵 Rate Only</button>' +
-        '<button type="button" data-m="WEIGHT" class="btn btn-sm" style="flex:1;">⚖️ Weight & Rate</button>' +
+      '<div style="font-size:12px;font-weight:800;color:var(--gold);margin-bottom:8px;">Add Variants / Options?</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">' +
+        '<button type="button" data-m="NONE" class="btn btn-sm" style="padding:7px 4px;font-size:11px;">No (Single)</button>' +
+        '<button type="button" data-m="RATE" class="btn btn-sm" style="padding:7px 4px;font-size:11px;">💵 Rate Only</button>' +
+        '<button type="button" data-m="WEIGHT" class="btn btn-sm" style="padding:7px 4px;font-size:11px;">⚖️ Weight + Rate</button>' +
       '</div>' +
-      '<div data-role="list" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;"></div>' +
-      '<div data-role="rateForm" style="display:none;gap:6px;">' +
-        '<input data-role="rateInp" class="input" type="number" step="0.01" placeholder="Enter Rate (e.g. 5, 10, 20)" style="flex:1;" />' +
-        '<button type="button" data-role="addRateBtn" class="btn btn-gold btn-sm">+ Add Rate</button>' +
+      '<div data-role="list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>' +
+      '<div data-role="rateForm" style="display:none;gap:6px;align-items:center;">' +
+        '<input data-role="rateInp" class="input" type="number" step="0.01" placeholder="Rate ₹ (e.g. 10, 20)" style="flex:1;min-width:0;" />' +
+        '<button type="button" data-role="addRateBtn" class="btn btn-gold btn-sm" style="white-space:nowrap;">+ Add Rate</button>' +
       '</div>' +
-      '<div data-role="weightForm" style="display:none;grid-template-columns:1.2fr 1fr auto;gap:6px;">' +
-        '<input data-role="wNameInp" class="input" placeholder="Weight (e.g. 500g, 1kg)" />' +
-        '<input data-role="wPriceInp" class="input" type="number" step="0.01" placeholder="₹ Rate" />' +
-        '<button type="button" data-role="addWeightBtn" class="btn btn-gold btn-sm">+ Add</button>' +
+      '<div data-role="weightForm" style="display:none;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center;">' +
+        '<input data-role="wNameInp" class="input" placeholder="Weight (500g, 1kg)" style="min-width:0;" />' +
+        '<input data-role="wPriceInp" class="input" type="number" step="0.01" placeholder="Rate ₹" style="min-width:0;" />' +
+        '<button type="button" data-role="addWeightBtn" class="btn btn-gold btn-sm" style="white-space:nowrap;">+ Add</button>' +
       '</div>';
 
     const listEl = box.querySelector('[data-role="list"]');
@@ -62,7 +62,7 @@
       items.forEach((it, idx) => {
         const pill = document.createElement("span");
         pill.className = "btn btn-ghost btn-sm";
-        pill.style.cssText = "font-size:11px;padding:3px 8px;border-color:var(--gold);";
+        pill.style.cssText = "font-size:12px;padding:4px 10px;border-color:var(--gold);background:#fff;";
         pill.textContent = (mode === "RATE" ? ("₹" + it.price) : (it.name + " · ₹" + it.price)) + " ✕";
         pill.onclick = () => { items.splice(idx, 1); syncUI(); };
         listEl.appendChild(pill);
@@ -98,6 +98,7 @@
     syncUI();
     return box;
   }
+
   async function saveProductVariantsToDB(productId, variantsList) {
     if (typeof sb === "undefined" || !sb || !productId) return;
     await sb.from("product_variants").delete().eq("product_id", productId);
@@ -112,9 +113,9 @@
     }
     await loadAllVariants();
   }
-
   if (isStaff) {
     function mountStaffForms() {
+      // 1. Mount inside "+ Add Single Item" right above "+ Save Item to Store"
       const addBtn = document.getElementById("addProdBtn");
       if (addBtn && !document.getElementById("newProd_varBox")) {
         const vUI = buildVariantSelectorUI("newProd", []);
@@ -143,10 +144,11 @@
         }, true);
       }
 
-      const editModal = Array.from(document.querySelectorAll(".modal-bg")).find(m => !m.classList.contains("hidden") && (m.textContent.includes("Edit Item") || m.textContent.includes("Save Changes")));
+      // 2. Mount inside "Edit Store Item" modal ABOVE the Cancel / Save Changes button row (full width!)
+      const editModal = Array.from(document.querySelectorAll(".modal-bg")).find(m => !m.classList.contains("hidden") && m.textContent.includes("Edit Store Item"));
       if (editModal) {
         const nameInp = editModal.querySelector("input[type='text']");
-        const saveBtn = Array.from(editModal.querySelectorAll("button")).find(b => b.textContent.includes("Save"));
+        const saveBtn = Array.from(editModal.querySelectorAll("button")).find(b => b.textContent.includes("Save Changes"));
         if (nameInp && saveBtn && editModal.dataset.varMounted !== nameInp.value) {
           const oldBox = document.getElementById("editProd_varBox");
           if (oldBox) oldBox.remove();
@@ -154,23 +156,32 @@
           if (prod) {
             editModal.dataset.varMounted = nameInp.value;
             const vUI = buildVariantSelectorUI("editProd", vMap[String(prod.id)] || []);
-            saveBtn.parentElement.insertBefore(vUI, saveBtn);
+            // Insert BEFORE the parent row of Cancel & Save Changes so it gets 100% full width!
+            const btnRow = saveBtn.parentElement;
+            btnRow.parentElement.insertBefore(vUI, btnRow);
+
             if (!saveBtn.dataset.varSaveBound) {
               saveBtn.dataset.varSaveBound = "1";
-              saveBtn.addEventListener("click", () => {
+              saveBtn.addEventListener("click", async () => {
                 const updated = vUI.getVariants();
-                setTimeout(async () => {
-                  await saveProductVariantsToDB(prod.id, updated);
-                  delete editModal.dataset.varMounted;
-                  if (typeof showToast === "function") showToast("✅ Product & Variants Updated!");
-                }, 600);
+                const newNm = nameInp.value.trim();
+                const numInps = editModal.querySelectorAll("input[type='number']");
+                const newPr = numInps[0] ? Number(numInps[0].value || prod.price) : prod.price;
+                await saveProductVariantsToDB(prod.id, updated);
+                if (typeof sb !== "undefined" && sb && newNm && newPr > 0) {
+                  await sb.from("products").update({ name: newNm, price: newPr }).eq("id", prod.id);
+                }
+                delete editModal.dataset.varMounted;
+                editModal.classList.add("hidden");
+                if (typeof refreshManagerData === "function") await refreshManagerData(true);
+                if (typeof showToast === "function") showToast("✅ Saved Changes & Variants!");
               }, true);
             }
           }
         }
       }
     }
-    setInterval(mountStaffForms, 600);
+    setInterval(mountStaffForms, 400);
   } else {
     const st = document.createElement("style");
     st.textContent = ".mv-pill-bar{display:flex;gap:4px;overflow-x:auto;padding:3px 0;margin:3px 0;scrollbar-width:none}.mv-pill-bar::-webkit-scrollbar{display:none}.mv-pill{flex-shrink:0;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer}.mv-pill.active{border-color:#16a34a;background:#dcfce7;color:#15803d;font-weight:800}";
@@ -227,7 +238,7 @@
         titleEl.insertAdjacentElement("afterend", bar);
       });
     }
-    setInterval(drawPills, 800);
+    setInterval(drawPills, 700);
   }
 
   let tries = 0;
