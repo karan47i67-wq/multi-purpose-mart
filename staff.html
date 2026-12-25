@@ -155,6 +155,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <script src="https://cloudflare.com"></script>
+<script src="https://cloudflare.com"></script>
+<script src="https://cloudflare.com"></script>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -2346,22 +2348,64 @@ function renderMgrSettings() {
   const p2 = el('div', 'panel'); p2.style.textAlign = 'center';
   const h2 = el('h2', '', 'MULTIPURPOSE STORE'); h2.style.cssText = 'margin:0 0 4px;color:var(--gold)';
   const sub = el('p', '', 'Rurka Kalan · Scan, Order & Enjoy · Scan for Home Delivery'); sub.style.cssText = 'font-size:12px;color:var(--muted);margin:0 0 10px';
-  const qrBox = el('div');
-  qrBox.id = 'storeQrPosterArea';
-  qrBox.style.cssText = 'background:#fff;padding:16px;border-radius:16px;display:inline-block;margin:8px auto;box-shadow:0 4px 14px rgba(0,0,0,0.08);';
-  if (window.QRCode && !qrBox.hasChildNodes()) new window.QRCode(qrBox, { text: liveUrl, width: 210, height: 210 });
-  const urlTxt = el('div', '', liveUrl.replace(/^https?:\/\//, ''));
-  urlTxt.style.cssText = 'font-size:13px;color:var(--gold);font-weight:800;margin-top:8px';
-  const bPrint = el('button', 'btn btn-gold', '🖨️ Print Store QR Poster');
-  bPrint.type = 'button';
-  bPrint.style.marginTop = '12px';
+  const qrBox = el("div");
+  qrBox.id = "storeQrPosterArea";
+  qrBox.style.cssText = "background:#fff;padding:16px;border-radius:16px;display:inline-block;margin:8px auto;box-shadow:0 4px 14px rgba(0,0,0,0.08);";
+  const qrCanvasHost = document.createElement("div");
+  qrCanvasHost.style.cssText = "width:210px;height:210px;margin:0 auto;";
+  qrBox.appendChild(qrCanvasHost);
+
+  const hdCanvas = document.createElement("canvas");
+  if (window.QRCode) {
+    new window.QRCode(qrCanvasHost, { text: liveUrl, width: 210, height: 210, colorDark: "#000000", colorLight: "#ffffff", correctLevel: window.QRCode.CorrectLevel.H });
+  }
+
+  const urlTxt = el("div", "", liveUrl.replace(/^https?:\/\//, ""));
+  urlTxt.style.cssText = "font-size:13px;color:var(--gold);font-weight:800;margin-top:8px";
+
+  const bPrint = el("button", "btn btn-gold", "📄 Download High-Quality QR PDF");
+  bPrint.type = "button";
+  bPrint.style.marginTop = "12px";
   bPrint.onclick = () => {
-    const w = window.open('', '_blank', 'width=420,height=560');
-    if (!w) { window.print(); return; }
-    w.document.write(`<html><head><title>Store QR Poster</title></head><body style="text-align:center;font-family:system-ui,sans-serif;padding:24px;"><h1 style="margin:0 0 6px;font-size:24px;">MULTIPURPOSE STORE</h1><p style="margin:0 0 16px;color:#475569;font-size:13px;">Rurka Kalan • Scan, Order & Enjoy</p><img src="${qrImg.src}" style="width:260px;height:260px;border:2px solid #000;padding:10px;border-radius:16px;" /><div style="margin-top:12px;font-weight:800;font-size:15px;">${liveUrl.replace(/^https?:\/\//, '')}</div><p style="margin-top:8px;font-size:12px;color:#64748b;">Scan with Phone Camera for Home Delivery & Store Pickup</p><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
-    w.document.close();
+    try {
+      const tmp = document.createElement("div");
+      new window.QRCode(tmp, { text: liveUrl, width: 800, height: 800, colorDark: "#000000", colorLight: "#ffffff", correctLevel: window.QRCode.CorrectLevel.H });
+      const bigCanvas = tmp.querySelector("canvas");
+      const imgData = bigCanvas ? bigCanvas.toDataURL("image/png", 1.0) : (qrCanvasHost.querySelector("canvas")?.toDataURL("image/png", 1.0) || "");
+      if (!imgData || !window.jspdf) { window.print(); return; }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      doc.setFillColor(246, 243, 234);
+      doc.rect(15, 18, 180, 255, "F");
+      doc.setDrawColor(22, 163, 74);
+      doc.setLineWidth(1.2);
+      doc.rect(15, 18, 180, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(26);
+      doc.setTextColor(15, 23, 42);
+      doc.text("MULTIPURPOSE STORE", 105, 42, { align: "center" });
+      doc.setFontSize(13);
+      doc.setTextColor(22, 163, 74);
+      doc.text("RURKA KALAN  •  SCAN, ORDER & ENJOY", 105, 52, { align: "center" });
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(45, 65, 120, 120, 6, 6, "F");
+      doc.addImage(imgData, "PNG", 51, 71, 108, 108);
+      doc.setFontSize(16);
+      doc.setTextColor(15, 23, 42);
+      doc.text("Scan with Phone Camera to Order Online", 105, 202, { align: "center" });
+      doc.setFontSize(12);
+      doc.setTextColor(71, 85, 105);
+      doc.text("Home Delivery & Fast Store Pickup Available", 105, 211, { align: "center" });
+      doc.setFontSize(14);
+      doc.setTextColor(22, 163, 74);
+      doc.text(liveUrl.replace(/^https?:\/\//, ""), 105, 224, { align: "center" });
+      doc.save("MULTIPURPOSE-STORE-QR.pdf");
+      showToast("✅ High-Quality QR PDF Downloaded!");
+    } catch (e) {
+      window.print();
+    }
   };
-  p2.append(h2, sub, qrBox, urlTxt, el('div', '', ''), bPrint);
+  p2.append(h2, sub, qrBox, urlTxt, el("div", "", ""), bPrint);
 
   box.append(p1, p2);
 }
