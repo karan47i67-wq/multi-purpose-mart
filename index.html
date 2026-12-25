@@ -3336,7 +3336,7 @@ window.addEventListener('online', () => {
   setInterval(() => {
     if (typeof martVariantsMap === "undefined" || typeof allProducts === "undefined") return;
     document.querySelectorAll("#grid .card, .prod-card").forEach(card => {
-      if (card.dataset.variantsRendered) return;
+      if (card.querySelector(".mart-var-pills")) return;
       const titleEl = card.querySelector("h3, h4, .prod-title, strong");
       if (!titleEl) return;
       const baseName = titleEl.textContent.trim();

@@ -4012,5 +4012,37 @@ window.saveEditedOrder = async function() {
   });
 })();
 </script>
+
+<script>
+(function attachVariantsToAllExistingItems() {
+  setInterval(() => {
+    if (typeof allProducts === "undefined" || !Array.isArray(allProducts)) return;
+    const invContainer = document.getElementById("tab-inventory");
+    if (!invContainer) return;
+    invContainer.querySelectorAll("div").forEach(row => {
+      if (row.dataset.varAttached || row.children.length < 2) return;
+      const btns = row.querySelectorAll("button");
+      if (btns.length === 0) return;
+      const hasActionBtn = Array.from(btns).some(b => ["IN", "OUT", "Save", "Del", "✕", "Edit"].some(k => b.textContent.includes(k)));
+      if (!hasActionBtn) return;
+
+      const rowTxt = row.textContent || "";
+      const prod = allProducts.find(p => p && p.name && rowTxt.includes(p.name.trim()));
+      if (!prod) return;
+
+      row.dataset.varAttached = "1";
+      const vList = (typeof martVariantsMap !== "undefined" && martVariantsMap[String(prod.id)]) || [];
+      const vb = document.createElement("button");
+      vb.type = "button";
+      vb.className = "btn btn-ghost btn-sm";
+      vb.style.cssText = "border-color:var(--gold);color:var(--gold);font-size:11px;padding:4px 8px;";
+      vb.textContent = vList.length > 0 ? ("⚖️ Variants (" + vList.length + ")") : "⚖️ + Variants";
+      vb.onclick = (e) => { e.stopPropagation(); window.openProductVariantsModal(prod); };
+      btns[0].parentElement.appendChild(vb);
+    });
+  }, 800);
+})();
+</script>
+
 </body>
 </html>
