@@ -2068,53 +2068,7 @@ function renderMgrInventory() {
   const bAdd = el('button', 'btn btn-gold w-full', '+ Save Item to Store');
   bAdd.type = 'button'; bAdd.id = 'addProdBtn'; bAdd.onclick = addSingleProduct;
   
-  window.__draftSingleVariants = [];
-  const varBox = el("div", "field");
-  varBox.style.cssText = "background:var(--bg);border:1px dashed var(--border);border-radius:10px;padding:10px;margin:8px 0;";
-  const vHead = el("div", "", "⚖️ Optional: Add Pack Rates (₹5/₹10/₹20) or Weights (500g/1kg)");
-  vHead.style.cssText = "font-size:12px;font-weight:800;color:var(--gold);margin-bottom:6px;";
-  const vPills = el("div");
-  vPills.id = "draftSingleVarPills";
-  vPills.style.cssText = "display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;";
-  window.__renderDraftSingleVars = function() {
-    vPills.innerHTML = "";
-    window.__draftSingleVariants.forEach((v, i) => {
-      const tag = el("span", "btn btn-gold btn-sm", v.name + " (₹" + v.price + ") ✕");
-      tag.style.cssText = "font-size:11px;padding:3px 8px;cursor:pointer;";
-      tag.onclick = () => { window.__draftSingleVariants.splice(i, 1); window.__renderDraftSingleVars(); };
-      vPills.appendChild(tag);
-    });
-  };
-  const qRow = el("div");
-  qRow.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;";
-  [5, 10, 20].forEach(r => {
-    const qb = el("button", "btn btn-ghost btn-sm", "+ ₹" + r);
-    qb.type = "button"; qb.style.fontSize = "11px";
-    qb.onclick = () => { window.__draftSingleVariants.push({ name: "₹" + r, price: r }); window.__renderDraftSingleVars(); };
-    qRow.appendChild(qb);
-  });
-  ["250g", "500g", "1kg", "2kg"].forEach(w => {
-    const wb = el("button", "btn btn-ghost btn-sm", w);
-    wb.type = "button"; wb.style.fontSize = "11px";
-    wb.onclick = () => { document.getElementById("draftVarW").value = w; document.getElementById("draftVarP").focus(); };
-    qRow.appendChild(wb);
-  });
-  const inpRow = el("div");
-  inpRow.style.cssText = "display:grid;grid-template-columns:1.2fr 1fr auto;gap:5px;";
-  const inW = el("input", "input"); inW.id = "draftVarW"; inW.placeholder = "Weight (e.g. 500g)";
-  const inP = el("input", "input"); inP.id = "draftVarP"; inP.type = "number"; inP.placeholder = "₹ Rate";
-  const bAddV = el("button", "btn btn-ghost btn-sm", "+ Add");
-  bAddV.type = "button";
-  bAddV.onclick = () => {
-    const wv = inW.value.trim(); const pv = Number(inP.value || 0);
-    if (!wv || pv <= 0) { showToast("Enter weight & rate"); return; }
-    window.__draftSingleVariants.push({ name: wv, price: pv });
-    inW.value = ""; inP.value = "";
-    window.__renderDraftSingleVars();
-  };
-  inpRow.append(inW, inP, bAddV);
-  varBox.append(vHead, vPills, qRow, inpRow);
-  p1.append(h1, f1, row, f4, varBox, bAdd);
+  p1.append(h1, f1, row, f4, bAdd);
 
 
   const p2 = el('div', 'panel');
