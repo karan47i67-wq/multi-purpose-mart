@@ -3482,5 +3482,14 @@ window.addEventListener('online', () => {
 })();
 </script>
 
+<script>
+(function __liveVariantsPoller() {
+  setInterval(async () => {
+    if (typeof sb !== "undefined" && sb && typeof syncStoreMetaSafe === "function") {
+      await syncStoreMetaSafe();
+    }
+  }, 8000);
+})();
+</script>
 </body>
 </html>
