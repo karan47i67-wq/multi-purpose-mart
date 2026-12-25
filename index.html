@@ -3372,7 +3372,7 @@ window.addEventListener('online', () => {
     if (!btn || typeof cart === "undefined") return;
     const txt = (btn.textContent || "").trim();
     if (txt !== "+" && txt !== "-" && txt !== "−") return;
-    const row = btn.closest(".cart-row, li, div");
+    const row = (btn.parentElement && btn.parentElement.parentElement) || btn.parentElement;
     if (!row) return;
     const rowTxt = row.textContent || "";
     const matchedKey = Object.keys(cart).find(k => String(k).includes("_v_") && cart[k] && rowTxt.includes(cart[k].name));
