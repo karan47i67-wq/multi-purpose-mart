@@ -2345,14 +2345,24 @@ function renderMgrSettings() {
   const h2 = el('h2', '', 'MULTIPURPOSE STORE'); h2.style.cssText = 'margin:0 0 4px;color:var(--gold)';
   const sub = el('p', '', 'Rurka Kalan · Scan, Order & Enjoy · Scan for Home Delivery'); sub.style.cssText = 'font-size:12px;color:var(--muted);margin:0 0 10px';
   const qrBox = el('div');
-  qrBox.style.cssText = 'background:#fff;padding:14px;border-radius:14px;display:inline-block;margin:6px auto';
-  loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').then(() => {
-    if (window.QRCode) new window.QRCode(qrBox, { text: liveUrl, width: 210, height: 210, colorDark: "#000000", colorLight: "#ffffff" });
-  });
+  qrBox.id = 'storeQrPosterArea';
+  qrBox.style.cssText = 'background:#fff;padding:16px;border-radius:16px;display:inline-block;margin:8px auto;box-shadow:0 4px 14px rgba(0,0,0,0.08);';
+  const qrImg = document.createElement('img');
+  qrImg.alt = 'Store QR Code';
+  qrImg.style.cssText = 'width:210px;height:210px;display:block;border-radius:8px;';
+  qrImg.src = 'https://qrserver.com + encodeURIComponent(liveUrl);
+  qrBox.appendChild(qrImg);
   const urlTxt = el('div', '', liveUrl.replace(/^https?:\/\//, ''));
-  urlTxt.style.cssText = 'font-size:12px;color:var(--gold);font-weight:800;margin-top:6px';
+  urlTxt.style.cssText = 'font-size:13px;color:var(--gold);font-weight:800;margin-top:8px';
   const bPrint = el('button', 'btn btn-gold', '🖨️ Print Store QR Poster');
-  bPrint.type = 'button'; bPrint.style.marginTop = '10px'; bPrint.onclick = () => window.print();
+  bPrint.type = 'button';
+  bPrint.style.marginTop = '12px';
+  bPrint.onclick = () => {
+    const w = window.open('', '_blank', 'width=420,height=560');
+    if (!w) { window.print(); return; }
+    w.document.write(`<html><head><title>Store QR Poster</title></head><body style="text-align:center;font-family:system-ui,sans-serif;padding:24px;"><h1 style="margin:0 0 6px;font-size:24px;">MULTIPURPOSE STORE</h1><p style="margin:0 0 16px;color:#475569;font-size:13px;">Rurka Kalan • Scan, Order & Enjoy</p><img src="${qrImg.src}" style="width:260px;height:260px;border:2px solid #000;padding:10px;border-radius:16px;" /><div style="margin-top:12px;font-weight:800;font-size:15px;">${liveUrl.replace(/^https?:\/\//, '')}</div><p style="margin-top:8px;font-size:12px;color:#64748b;">Scan with Phone Camera for Home Delivery & Store Pickup</p><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
+    w.document.close();
+  };
   p2.append(h2, sub, qrBox, urlTxt, el('div', '', ''), bPrint);
 
   box.append(p1, p2);
