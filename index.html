@@ -3323,5 +3323,81 @@ window.addEventListener('online', () => {
 })();
 </script>
 
+
+<style>
+  .mart-var-pills { display:flex; gap:5px; flex-wrap:wrap; margin:6px 0 4px; }
+  .mart-var-pill { border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; border-radius:999px; padding:3px 9px; font-size:11px; font-weight:700; cursor:pointer; transition:all 0.15s; }
+  .mart-var-pill.active { border-color:#16a34a; background:#dcfce7; color:#15803d; font-weight:800; }
+</style>
+<script>
+(function enableCustomerVariantPills() {
+  const selectedVarByProd = {};
+  setInterval(() => {
+    if (typeof martVariantsMap === "undefined" || typeof allProducts === "undefined") return;
+    document.querySelectorAll("#grid .card, .prod-card").forEach(card => {
+      if (card.dataset.variantsRendered) return;
+      const titleEl = card.querySelector("h3, h4, .prod-title, strong");
+      if (!titleEl) return;
+      const baseName = titleEl.textContent.trim();
+      const prod = allProducts.find(p => String(p.name).trim() === baseName);
+      if (!prod) return;
+      const vars = martVariantsMap[String(prod.id)];
+      if (!vars || vars.length === 0) return;
+
+      card.dataset.variantsRendered = "1";
+      const pillRow = document.createElement("div");
+      pillRow.className = "mart-var-pills";
+
+      const priceEl = Array.from(card.querySelectorAll("div, span, strong")).find(el => /^₹s*d+/.test(el.textContent.trim()));
+      const addBtn = Array.from(card.querySelectorAll("button")).find(b => b.textContent.includes("Add"));
+
+      function selectVariant(v, btnEl) {
+        selectedVarByProd[prod.id] = v;
+        pillRow.querySelectorAll(".mart-var-pill").forEach(x => x.classList.remove("active"));
+        if (btnEl) btnEl.classList.add("active");
+        if (priceEl) priceEl.textContent = "₹" + Math.round(Number(v.price) || 0);
+      }
+
+      vars.forEach((v, idx) => {
+        const pb = document.createElement("button");
+        pb.type = "button";
+        pb.className = "mart-var-pill" + (idx === 0 ? " active" : "");
+        pb.textContent = v.variant_name;
+        pb.onclick = (e) => { e.stopPropagation(); selectVariant(v, pb); };
+        pillRow.appendChild(pb);
+        if (idx === 0) selectVariant(v, pb);
+      });
+
+      if (addBtn) {
+        const origClick = addBtn.onclick;
+        addBtn.onclick = (e) => {
+          e.stopPropagation();
+          const chosen = selectedVarByProd[prod.id] || vars[0];
+          const vKey = String(prod.id) + "_v_" + chosen.id;
+          if (typeof cart !== "undefined") {
+            if (!cart[vKey]) {
+              cart[vKey] = {
+                id: vKey,
+                product_id: prod.id,
+                name: prod.name + " (" + chosen.variant_name + ")",
+                price: Math.round(Number(chosen.price) || 0),
+                qty: 0
+              };
+            }
+            cart[vKey].qty += 1;
+            if (typeof updateCartBar === "function") updateCartBar();
+            if (typeof showToast === "function") showToast("Added " + prod.name + " (" + chosen.variant_name + ")");
+          } else if (origClick) {
+            origClick(e);
+          }
+        };
+      }
+
+      titleEl.insertAdjacentElement("afterend", pillRow);
+    });
+  }, 900);
+})();
+</script>
+
 </body>
 </html>

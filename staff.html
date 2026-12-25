@@ -2544,6 +2544,111 @@ function renderMgrSettings() {
     }
   }, 1500);
 })();
+<\/script>
+<div id="mgrVariantModal" class="modal-bg hidden">
+  <div class="modal" style="max-width:430px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3 id="varModalTitle" style="margin:0;color:var(--gold);">⚖️ Manage Item Sizes / Variants</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('mgrVariantModal').classList.add('hidden')">✕</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Add different pack sizes, weights, or quantities with their own price (e.g., 500g, 1kg, 2kg, 5L):</p>
+    <div id="varExistingList" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:10px;max-height:180px;overflow-y:auto;"></div>
+    <div style="display:grid;grid-template-columns:1.4fr 1fr auto;gap:6px;margin-bottom:8px;">
+      <input id="newVarName" class="input" placeholder="Size/Qty (e.g. 1kg)" />
+      <input id="newVarPrice" class="input" type="number" step="0.01" placeholder="₹ Rate" />
+      <button type="button" id="addVarBtn" class="btn btn-gold btn-sm" onclick="saveNewProductVariant()">+ Add</button>
+    </div>
+  </div>
+</div>
+<script>
+let activeVarProduct = null;
+
+window.openProductVariantsModal = async function(prod) {
+  activeVarProduct = prod;
+  document.getElementById("varModalTitle").textContent = "⚖️ Variants: " + prod.name;
+  document.getElementById("newVarName").value = "";
+  document.getElementById("newVarPrice").value = "";
+  document.getElementById("mgrVariantModal").classList.remove("hidden");
+  await refreshProductVariantsList();
+};
+
+async function refreshProductVariantsList() {
+  const box = document.getElementById("varExistingList");
+  if (!box || !activeVarProduct || !window.sb) return;
+  box.innerHTML = "<div style=\"font-size:12px;color:var(--muted);\">Loading variants...</div>";
+  const { data } = await window.sb.from("product_variants").select("*").eq("product_id", activeVarProduct.id).order("price", { ascending: true });
+  const list = data || [];
+  if (list.length === 0) {
+    box.innerHTML = "<div style=\"font-size:12px;color:var(--muted);\">No variants yet. Add sizes like 500g, 1kg, 2kg below!</div>";
+    return;
+  }
+  box.innerHTML = "";
+  list.forEach(v => {
+    const r = document.createElement("div");
+    r.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:6px 4px;border-bottom:1px solid var(--border);font-size:13px;";
+    r.innerHTML = "<span><strong>" + v.variant_name + "</strong> — <span style=\"color:var(--gold);font-weight:800;\">₹" + v.price + "</span></span>";
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "btn btn-danger btn-sm"; del.textContent = "✕";
+    del.onclick = async () => {
+      await window.sb.rpc("mart_manage_variant", { p_pin: managerPin, p_action: "DELETE", p_product_id: Number(activeVarProduct.id), p_variant_id: Number(v.id) });
+      if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
+      await refreshProductVariantsList();
+    };
+    r.appendChild(del);
+    box.appendChild(r);
+  });
+}
+
+window.saveNewProductVariant = async function() {
+  if (!activeVarProduct || !window.sb || !managerPin) return;
+  const vName = (document.getElementById("newVarName").value || "").trim();
+  const vPrice = Number(document.getElementById("newVarPrice").value || 0);
+  if (!vName || vPrice <= 0) { showToast("Enter valid size/quantity and rate"); return; }
+  const btn = document.getElementById("addVarBtn");
+  btn.disabled = true;
+  try {
+    const { error } = await window.sb.rpc("mart_manage_variant", {
+      p_pin: managerPin,
+      p_action: "ADD",
+      p_product_id: Number(activeVarProduct.id),
+      p_variant_name: vName,
+      p_price: vPrice
+    });
+    if (error) throw error;
+    document.getElementById("newVarName").value = "";
+    document.getElementById("newVarPrice").value = "";
+    showToast("✅ Variant " + vName + " (₹" + vPrice + ") added!");
+    if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
+    await refreshProductVariantsList();
+  } catch (e) {
+    showToast("Variant Error: " + (e && e.message ? e.message : "Failed"));
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// Inject "⚖️ Variants" button onto every product row in Staff Inventory automatically
+setInterval(() => {
+  if (typeof allProducts === "undefined" || !Array.isArray(allProducts)) return;
+  document.querySelectorAll("#invList > div, #mgrInvList > div, .inv-row").forEach(row => {
+    if (row.dataset.varBtnAdded) return;
+    const titleEl = row.querySelector("strong, .inv-name");
+    if (!titleEl) return;
+    const nm = titleEl.textContent.trim();
+    const prod = allProducts.find(p => String(p.name).trim() === nm);
+    if (!prod) return;
+    row.dataset.varBtnAdded = "1";
+    const vCount = (typeof martVariantsMap !== "undefined" && martVariantsMap[String(prod.id)]) ? martVariantsMap[String(prod.id)].length : 0;
+    const vb = document.createElement("button");
+    vb.type = "button";
+    vb.className = "btn btn-ghost btn-sm";
+    vb.style.cssText = "margin-left:6px;border-color:var(--gold);color:var(--gold);font-size:11px;";
+    vb.textContent = vCount > 0 ? ("⚖️ Sizes (" + vCount + ")") : "⚖️ + Sizes";
+    vb.onclick = (e) => { e.stopPropagation(); window.openProductVariantsModal(prod); };
+    const btnHolder = row.querySelector("div:last-child") || row;
+    btnHolder.appendChild(vb);
+  });
+}, 1200);
 <\/script></body></html>`);
     w.document.close();
   };
