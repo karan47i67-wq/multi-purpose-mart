@@ -154,6 +154,125 @@
   <link rel="manifest" href="/manifest-staff.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+
+
+<script>
+window.makePureOfflineQR = function(text, size) {
+  const QR = (function() {
+    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x = (x << 1) ^ (x & 128 ? 0x11d : 0); }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+    const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+    function rsGen(deg) {
+      let p = new Array(1).fill(1);
+      for (let i = 0; i < deg; i++) {
+        const next = new Array(p.length + 1).fill(0);
+        for (let j = 0; j < p.length; j++) { next[j] ^= p[j]; next[j + 1] ^= gfMul(p[j], EXP[i]); }
+        p = next;
+      }
+      return p;
+    }
+    function rsEncode(data, ecLen) {
+      const gen = rsGen(ecLen), res = new Array(data.length + ecLen).fill(0);
+      for (let i = 0; i < data.length; i++) res[i] = data[i];
+      for (let i = 0; i < data.length; i++) {
+        const c = res[i];
+        if (c !== 0) for (let j = 0; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], c);
+      }
+      return res.slice(data.length);
+    }
+    return function build(str) {
+      const bytes = Array.from(new TextEncoder().encode(str));
+      const ver = bytes.length <= 42 ? 3 : 4;
+      const N = ver * 4 + 17;
+      const dataCap = ver === 3 ? 44 : 64;
+      const ecLen = ver === 3 ? 26 : 36;
+      const bits = Array.of(0, 1, 0, 0);
+      for (let i = 7; i >= 0; i--) bits.push((bytes.length >> i) & 1);
+      bytes.forEach(b => { for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1); });
+      for (let i = 0; i < 4 && bits.length < dataCap * 8; i++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+      const cw = new Array();
+      for (let i = 0; i < bits.length; i += 8) {
+        let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j]; cw.push(v);
+      }
+      const pads = Array.of(0xec, 0x11); let pi = 0;
+      while (cw.length < dataCap) cw.push(pads[pi++ % 2]);
+      const full = cw.concat(rsEncode(cw, ecLen));
+      const fullBits = new Array();
+      full.forEach(b => { for (let i = 7; i >= 0; i--) fullBits.push((b >> i) & 1); });
+
+      const mat = Array.from({ length: N }, () => new Int8Array(N));
+      const resv = Array.from({ length: N }, () => new Uint8Array(N));
+      function finder(r, c) {
+        for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+          const rr = r + dr, cc = c + dc;
+          if (rr < 0 || rr >= N || cc < 0 || cc >= N) continue;
+          resv[rr][cc] = 1;
+          const on = (dr >= 0 && dr <= 6 && (dc === 0 || dc === 6)) || (dc >= 0 && dc <= 6 && (dr === 0 || dr === 6)) || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
+          mat[rr][cc] = on ? 1 : 0;
+        }
+      }
+      finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+      const ac = N - 7;
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+        resv[ac + dr][ac + dc] = 1;
+        mat[ac + dr][ac + dc] = (Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0)) ? 1 : 0;
+      }
+      for (let i = 8; i < N - 8; i++) {
+        resv[6][i] = resv[i][6] = 1;
+        mat[6][i] = mat[i][6] = (i % 2 === 0) ? 1 : 0;
+      }
+      resv[N - 8][8] = 1; mat[N - 8][8] = 1;
+      for (let i = 0; i < 9; i++) { if (i !== 6) { resv[8][i] = resv[i][8] = 1; } }
+      for (let i = 0; i < 8; i++) { resv[8][N - 1 - i] = 1; if (i < 7) resv[N - 1 - i][8] = 1; }
+
+      let bi = 0, up = true;
+      for (let col = N - 1; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (let i = 0; i < N; i++) {
+          const r = up ? (N - 1 - i) : i;
+          for (let dx = 0; dx < 2; dx++) {
+            const c = col - dx;
+            if (!resv[r][c]) {
+              const bit = bi < fullBits.length ? fullBits[bi++] : 0;
+              mat[r][c] = bit ^ (((r + c) % 2 === 0) ? 1 : 0);
+            }
+          }
+        }
+        up = !up;
+      }
+      const fmt = Array.of(1,0,1,0,1,0,0,0,0,0,1,0,0,1,0);
+      const f1 = Array.of(Array.of(8,0),Array.of(8,1),Array.of(8,2),Array.of(8,3),Array.of(8,4),Array.of(8,5),Array.of(8,7),Array.of(8,8),Array.of(7,8),Array.of(5,8),Array.of(4,8),Array.of(3,8),Array.of(2,8),Array.of(1,8),Array.of(0,8));
+      const f2 = Array.of(Array.of(N-1,8),Array.of(N-2,8),Array.of(N-3,8),Array.of(N-4,8),Array.of(N-5,8),Array.of(N-6,8),Array.of(N-7,8),Array.of(8,N-8),Array.of(8,N-7),Array.of(8,N-6),Array.of(8,N-5),Array.of(8,N-4),Array.of(8,N-3),Array.of(8,N-2),Array.of(8,N-1));
+      for (let i = 0; i < 15; i++) { mat[f1[i][0]][f1[i][1]] = fmt[i]; mat[f2[i][0]][f2[i][1]] = fmt[i]; }
+      return mat;
+    };
+  })();
+
+  const mat = QR(text);
+  const N = mat.length;
+  const pad = 4;
+  const cells = N + pad * 2;
+  const scale = Math.max(4, Math.floor((size || 240) / cells));
+  const dim = cells * scale;
+  const cvs = document.createElement("canvas");
+  cvs.width = dim; cvs.height = dim;
+  const ctx = cvs.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, dim, dim);
+  ctx.fillStyle = "#000000";
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (mat[r][c]) ctx.fillRect((c + pad) * scale, (r + pad) * scale, scale, scale);
+    }
+  }
+  return cvs.toDataURL("image/png");
+};
+</script>
+
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -2352,11 +2471,7 @@ function renderMgrSettings() {
   qrImg.alt = "Store QR Code";
   qrImg.crossOrigin = "anonymous";
   qrImg.style.cssText = "width:210px;height:210px;display:block;border-radius:8px;background:#fff;";
-  qrImg.src = "https://quickchart.io" + encodeURIComponent(liveUrl);
-  qrImg.onerror = () => {
-    qrImg.onerror = null;
-    qrImg.src = "https://qrserver.com" + encodeURIComponent(liveUrl);
-  };
+  qrImg.src = window.makePureOfflineQR(liveUrl, 600);
   qrBox.appendChild(qrImg);
 
   const urlTxt = el("div", "", liveUrl.replace(/^https?:\/\//, ""));
