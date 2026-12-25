@@ -2493,161 +2493,23 @@ function renderMgrSettings() {
   bPrint.onclick = () => {
     const w = window.open("", "_blank", "width=794,height=1123");
     if (!w) { window.print(); return; }
-    const doc = w.document;
-    doc.open();
-    doc.write("<!DOCTYPE html><html><head><title>MULTIPURPOSE-STORE-QR</title><style>@page{size:A4 portrait;margin:12mm;}body{margin:0;font-family:system-ui,sans-serif;background:#fff;display:flex;justify-content:center;align-items:center;min-height:95vh;}.poster{width:100%;max-width:580px;border:4px solid #16a34a;border-radius:28px;background:#f6f3ea;padding:36px 28px;text-align:center;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}h1{margin:0 0 8px;font-size:34px;font-weight:900;color:#0f172a;}.sub{font-size:16px;font-weight:800;color:#16a34a;margin:0 0 24px;}.qr-wrap{background:#fff;padding:22px;border-radius:24px;display:inline-block;border:2px solid #e2e8f0;}.qr-wrap img{width:340px;height:340px;display:block;}.cta{font-size:22px;font-weight:800;color:#0f172a;margin:24px 0 6px;}.desc{font-size:14px;color:#475569;margin:0 0 18px;}.url{display:inline-block;background:#16a34a;color:#fff;font-size:17px;font-weight:800;padding:10px 24px;border-radius:999px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body><div class=\"poster\"><h1>MULTIPURPOSE STORE</h1><div class=\"sub\">RURKA KALAN • SCAN, ORDER & ENJOY</div><div class=\"qr-wrap\"><img id=\"pQr\" src=\"" + qrImg.src + "\" /></div><div class=\"cta\">Scan with Phone Camera to Order Online</div><div class=\"desc\">Home Delivery & Fast Store Pickup Available</div><div class=\"url\">" + liveUrl.replace("https://", "").replace("http://", "") + "</div></div>
-<script>
-(function bindAddSingleItemCategoryAndBrand() {
-  const FULL_CATS = [
-    "Biscuits & Cookies",
-    "Cooking Oil & Ghee",
-    "Soaps & Bodywash",
-    "Chips & Snacks",
-    "Atta, Rice & Dal",
-    "Tea, Coffee & Milk",
-    "Cold Drinks & Juices",
-    "Masala & Spices",
-    "Shampoo & Hair Oil",
-    "Toothpaste & Oral Care",
-    "Detergent & Cleaning",
-    "Sauces, Noodles & Jam",
-    "Baby Care & Diapers",
-    "Stationery & Books",
-    "Cosmetics & Grooming",
-    "Gifts, Toys & General",
-    "Household & Cleaning",
-    "Dairy & Bakery",
-    "Grocery"
-  ];
-
-  function collectAllCategories() {
-    const s = new Set(FULL_CATS);
-    if (typeof martCategories !== "undefined" && Array.isArray(martCategories)) {
-      martCategories.forEach(c => {
-        const n = typeof c === "string" ? c : (c && c.name);
-        if (n && String(n).trim()) s.add(String(n).trim());
-      });
-    }
-    if (typeof allProducts !== "undefined" && Array.isArray(allProducts)) {
-      allProducts.forEach(p => { if (p && p.category && String(p.category).trim()) s.add(String(p.category).trim()); });
-    }
-    try {
-      JSON.parse(localStorage.getItem("mart_custom_cats") || "[]").forEach(c => { if (c) s.add(String(c).trim()); });
-    } catch (e) {}
-    return Array.from(s);
-  }
-
-  function enhanceSingleItemForm() {
-    // Find the Category select inside "+ Add Single Item" panel
-    document.querySelectorAll("label").forEach(lbl => {
-      if (lbl.textContent.trim() === "Category") {
-        const sel = lbl.parentElement && lbl.parentElement.querySelector("select");
-        if (!sel) return;
-        const cats = collectAllCategories();
-        const sig = cats.join("|");
-        if (sel.dataset.fullSynced !== sig) {
-          const cur = sel.value;
-          sel.innerHTML = "";
-          cats.forEach(c => {
-            const o = document.createElement("option");
-            o.value = c; o.textContent = c;
-            sel.appendChild(o);
-          });
-          const addO = document.createElement("option");
-          addO.value = "__ADD_CAT__";
-          addO.textContent = "+ Add New Category...";
-          sel.appendChild(addO);
-          if (cur && cats.includes(cur)) sel.value = cur;
-          sel.dataset.fullSynced = sig;
-        }
-        if (!sel.dataset.catAddListener) {
-          sel.dataset.catAddListener = "1";
-          sel.addEventListener("change", async () => {
-            if (sel.value === "__ADD_CAT__") {
-              const nm = prompt("Enter New Category Name:");
-              if (nm && nm.trim()) {
-                const clean = nm.trim();
-                const arr = JSON.parse(localStorage.getItem("mart_custom_cats") || "[]");
-                if (!arr.includes(clean)) { arr.push(clean); localStorage.setItem("mart_custom_cats", JSON.stringify(arr)); }
-                if (window.sb) await window.sb.from("categories").upsert({ name: clean, sort_order: 99 }, { onConflict: "name" }).catch(() => {});
-                if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
-                delete sel.dataset.fullSynced;
-                enhanceSingleItemForm();
-                sel.value = clean;
-                if (typeof showToast === "function") showToast("✅ Category added: " + clean);
-              } else {
-                sel.selectedIndex = 0;
-              }
-            }
-          });
-        }
-
-        // Also inject Brand input right next to Category if not already present
-        const fieldWrap = lbl.parentElement;
-        if (fieldWrap && !document.getElementById("singleItemBrandInput")) {
-          const bDiv = document.createElement("div");
-          bDiv.className = "field";
-          bDiv.style.marginTop = "8px";
-          bDiv.innerHTML = "<label>Brand (Optional — e.g. Lay's, Parle, MDH, Fortune)</label><input id=\"singleItemBrandInput\" class=\"input\" type=\"text\" placeholder=\"Enter Brand Name...\" />";
-          fieldWrap.insertAdjacentElement("afterend", bDiv);
-        }
-      }
-    });
-
-    // Also populate "-- Main Category --" select in "Manage Categories & Brands" panel
-    document.querySelectorAll("select").forEach(s => {
-      if (s.options.length > 0 && s.options[0].textContent.includes("Main Category")) {
-        const cats = collectAllCategories();
-        const sig = cats.join("|");
-        if (s.dataset.mainSynced !== sig) {
-          const cur = s.value;
-          s.innerHTML = "<option value=\"\">-- Main Category --</option>";
-          cats.forEach(c => {
-            const o = document.createElement("option");
-            o.value = c; o.textContent = c;
-            s.appendChild(o);
-          });
-          if (cur && cats.includes(cur)) s.value = cur;
-          s.dataset.mainSynced = sig;
-        }
-      }
-    });
-  }
-
-  // Save Brand name automatically when "+ Save Item" is clicked
-  document.addEventListener("click", (e) => {
-    const btn = e.target && e.target.closest("button");
-    if (!btn) return;
-    const txt = (btn.textContent || "").trim();
-    if (txt.includes("Save Item")) {
-      const bVal = (document.getElementById("singleItemBrandInput")?.value || "").trim();
-      const catEl = Array.from(document.querySelectorAll("label")).find(l => l.textContent.trim() === "Category")?.parentElement?.querySelector("select");
-      const chosenCat = catEl ? catEl.value : "";
-      if (bVal || chosenCat) {
-        setTimeout(async () => {
-          if (!window.sb) return;
-          const { data: latest } = await window.sb.from("products").select("id").order("id", { ascending: false }).limit(1);
-          if (latest && latest[0]) {
-            const upd = {};
-            if (bVal) upd.brand_name = bVal;
-            if (chosenCat && chosenCat !== "__ADD_CAT__") upd.category = chosenCat;
-            await window.sb.from("products").update(upd).eq("id", latest[0].id);
-            const bi = document.getElementById("singleItemBrandInput");
-            if (bi) bi.value = "";
-            if (typeof refreshManagerData === "function") await refreshManagerData(true);
-          }
-        }, 900);
-      }
-    }
-  }, true);
-
-  setInterval(enhanceSingleItemForm, 800);
-})();
-</script>
-
-</body></html>");
-    doc.close();
-    setTimeout(() => { w.focus(); w.print(); }, 350);
+    const d = w.document;
+    d.title = "MULTIPURPOSE-STORE-QR";
+    const st = d.createElement("style");
+    st.textContent = "@page{size:A4 portrait;margin:12mm;}body{margin:0;font-family:system-ui,sans-serif;background:#fff;display:flex;justify-content:center;align-items:center;min-height:95vh;}.poster{width:100%;max-width:580px;border:4px solid #16a34a;border-radius:28px;background:#f6f3ea;padding:36px 28px;text-align:center;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}h1{margin:0 0 8px;font-size:34px;font-weight:900;color:#0f172a;}.sub{font-size:16px;font-weight:800;color:#16a34a;margin:0 0 24px;}.qr-wrap{background:#fff;padding:22px;border-radius:24px;display:inline-block;border:2px solid #e2e8f0;}.qr-wrap img{width:340px;height:340px;display:block;}.cta{font-size:22px;font-weight:800;color:#0f172a;margin:24px 0 6px;}.desc{font-size:14px;color:#475569;margin:0 0 18px;}.url{display:inline-block;background:#16a34a;color:#fff;font-size:17px;font-weight:800;padding:10px 24px;border-radius:999px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}";
+    d.head.appendChild(st);
+    const wrap = d.createElement("div"); wrap.className = "poster";
+    const t1 = d.createElement("h1"); t1.textContent = "MULTIPURPOSE STORE";
+    const subEl = d.createElement("div"); subEl.className = "sub"; subEl.textContent = "RURKA KALAN • SCAN, ORDER & ENJOY";
+    const qWrap = d.createElement("div"); qWrap.className = "qr-wrap";
+    const im = d.createElement("img"); im.src = qrImg.src;
+    qWrap.appendChild(im);
+    const cta = d.createElement("div"); cta.className = "cta"; cta.textContent = "Scan with Phone Camera to Order Online";
+    const desc = d.createElement("div"); desc.className = "desc"; desc.textContent = "Home Delivery & Fast Store Pickup Available";
+    const uEl = d.createElement("div"); uEl.className = "url"; uEl.textContent = liveUrl.replace("https://", "").replace("http://", "");
+    wrap.append(t1, subEl, qWrap, cta, desc, uEl);
+    d.body.appendChild(wrap);
+    setTimeout(() => { w.focus(); w.print(); }, 300);
   };
   p2.append(h2, sub, qrBox, urlTxt, el("div", "", ""), bPrint);
 
