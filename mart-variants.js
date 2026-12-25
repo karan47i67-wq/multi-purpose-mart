@@ -24,7 +24,7 @@
     box.style.cssText = "width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0;text-align:left;";
 
     let mode = (initialList && initialList.length > 0)
-      ? (String(initialList[0].variant_name).startsWith("₹") ? "RATE" : "WEIGHT")
+      ? (initialList.every(x => /^₹s*d+/.test(String(x.variant_name).trim())) ? "RATE" : "WEIGHT")
       : "NONE";
     let items = Array.isArray(initialList)
       ? initialList.map(x => ({ name: x.variant_name, price: Number(x.price) }))
@@ -101,15 +101,19 @@
 
   async function saveProductVariantsToDB(productId, variantsList) {
     if (typeof sb === "undefined" || !sb || !productId) return;
-    await sb.from("product_variants").delete().eq("product_id", productId);
+    const delRes = await sb.from("product_variants").delete().eq("product_id", productId);
+    if (delRes.error) console.error("Variant delete err:", delRes.error);
     if (variantsList && variantsList.length > 0) {
       const rows = variantsList.map(v => ({
         product_id: productId,
-        variant_name: v.name,
+        variant_name: String(v.name).trim(),
         price: Number(v.price),
         stock_qty: 999999
       }));
-      await sb.from("product_variants").insert(rows);
+      const insRes = await sb.from("product_variants").insert(rows);
+      if (insRes.error && typeof showToast === "function") {
+        showToast("⚠️ DB Error: " + insRes.error.message);
+      }
     }
     await loadAllVariants();
   }
@@ -193,7 +197,10 @@
     function drawPills() {
       if (typeof allProducts === "undefined" || !Array.isArray(allProducts)) return;
       document.querySelectorAll("#productGrid > div").forEach(card => {
-        if (card.querySelector(".mv-pill-bar")) return;
+        const sig = vars.map(x => x.variant_name + ":" + x.price).join("|");
+        const existingBar = card.querySelector(".mv-pill-bar");
+        if (existingBar && existingBar.dataset.sig === sig) return;
+        if (existingBar) existingBar.remove();
         const titleEl = Array.from(card.querySelectorAll("div,h3,h4,strong")).find(el => el.children.length === 0 && allProducts.some(p => String(p.name).trim() === el.textContent.trim()));
         if (!titleEl) return;
         const prod = allProducts.find(p => String(p.name).trim() === titleEl.textContent.trim());
@@ -201,7 +208,7 @@
         if (!vars || vars.length === 0) return;
 
         const bar = document.createElement("div");
-        bar.className = "mv-pill-bar";
+        bar.className = "mv-pill-bar"; bar.dataset.sig = sig;
         const priceEl = Array.from(card.querySelectorAll("div,span,strong")).find(el => el.children.length === 0 && /^₹\s*\d+/.test(el.textContent.trim()));
         const addBtn = Array.from(card.querySelectorAll("button")).find(b => b.textContent.includes("Add"));
 
@@ -241,6 +248,7 @@
       });
     }
     setInterval(drawPills, 700);
+    setInterval(async () => { await loadAllVariants(); drawPills(); }, 6000);
   }
 
   let tries = 0;
