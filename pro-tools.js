@@ -1,7 +1,7 @@
 (function initProTools() {
   const style = document.createElement('style');
   style.textContent = `
-    #martProFab { position: fixed; bottom: 18px; right: 18px; z-index: 9999; background: #111827; color: #fff; border: 1px solid #374151; padding: 12px 16px; border-radius: 999px; font-weight: 700; font-size: 13px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    #martProFab { position: fixed; bottom: 18px; right: 18px; z-index: 40; background: #111827; color: #fff; border: 1px solid #374151; padding: 12px 16px; border-radius: 999px; font-weight: 700; font-size: 13px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); cursor: pointer; display: flex; align-items: center; gap: 8px; }
     #martNetBadge { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #10b981; }
     #martProModal { display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,0.65); overflow-y: auto; padding: 14px; font-family: system-ui, -apple-system, sans-serif; }
     #martProCard { max-width: 920px; margin: 10px auto; background: #fff; color: #111; border-radius: 16px; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.35); }
