@@ -3364,5 +3364,35 @@ window.addEventListener('online', () => {
 
 
 <script src="mart-variants.js"></script>
+
+<script>
+(function fixVariantCartPlusMinus() {
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest("#cartModal button, #cartItems button, .cart-row button");
+    if (!btn || typeof cart === "undefined") return;
+    const txt = (btn.textContent || "").trim();
+    if (txt !== "+" && txt !== "-" && txt !== "−") return;
+    const row = btn.closest(".cart-row, li, div");
+    if (!row) return;
+    const rowTxt = row.textContent || "";
+    const matchedKey = Object.keys(cart).find(k => String(k).includes("_v_") && cart[k] && rowTxt.includes(cart[k].name));
+    if (!matchedKey) return;
+
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (txt === "+") {
+      cart[matchedKey].qty = (Number(cart[matchedKey].qty) || 1) + 1;
+    } else {
+      cart[matchedKey].qty = (Number(cart[matchedKey].qty) || 1) - 1;
+      if (cart[matchedKey].qty <= 0) delete cart[matchedKey];
+    }
+    if (typeof playSound === "function") playSound("tap");
+    if (typeof updateCartBar === "function") updateCartBar();
+    if (typeof openCart === "function") openCart();
+    else if (typeof renderCart === "function") renderCart();
+  }, true);
+})();
+</script>
+
 </body>
 </html>

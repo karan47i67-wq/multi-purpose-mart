@@ -162,7 +162,9 @@
 
             if (!saveBtn.dataset.varSaveBound) {
               saveBtn.dataset.varSaveBound = "1";
-              saveBtn.addEventListener("click", async () => {
+              saveBtn.addEventListener("click", async (e) => {
+                e.stopImmediatePropagation();
+                e.preventDefault();
                 const updated = vUI.getVariants();
                 const newNm = nameInp.value.trim();
                 const numInps = editModal.querySelectorAll("input[type='number']");
