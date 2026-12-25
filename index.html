@@ -3251,5 +3251,51 @@ window.addEventListener('online', () => {
   }
 });
 </script>
+
+<div id="custOrderEditedBanner" style="display:none;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:12px;text-align:left;">
+  <div style="font-weight:900;margin-bottom:4px;">⚠️ Order Updated by Store Owner</div>
+  <div id="custEditNoteTxt" style="margin-bottom:6px;"></div>
+  <div id="custEditUpdatedList" style="background:#fffbeb;border-radius:8px;padding:6px 8px;font-size:11px;color:#1f2937;"></div>
+</div>
+<script>
+(function watchCustomerOrderEdits() {
+  let lastShownNote = "";
+  setInterval(async () => {
+    try {
+      const raw = localStorage.getItem("mps_active_order");
+      if (!raw || !window.sb) return;
+      const ord = JSON.parse(raw);
+      if (!ord || !ord.id) return;
+      const { data } = await window.sb.from("orders").select("items,total,status,edit_note").eq("id", ord.id).single();
+      if (!data) return;
+      const st = String(data.status || "").toUpperCase();
+      if (st === "CANCELLED" || st === "REJECTED" || st === "DELIVERED") {
+        const b = document.getElementById("custOrderEditedBanner");
+        if (b) b.style.display = "none";
+        return;
+      }
+      if (data.edit_note) {
+        const b = document.getElementById("custOrderEditedBanner");
+        const bannerHost = document.getElementById("activeOrderBadge");
+        if (b && bannerHost && b.parentElement !== bannerHost) {
+          bannerHost.appendChild(b);
+        }
+        const itemsArr = typeof data.items === "string" ? JSON.parse(data.items) : (data.items || []);
+        const listHtml = itemsArr.map(it => "<div>• " + (it.qty || 1) + " × " + it.name + " — <strong>₹" + ((Number(it.qty)||1)*(Number(it.price)||0)) + "</strong></div>").join("")
+          + "<div style=\"border-top:1px dashed #d97706;margin-top:4px;padding-top:4px;font-weight:900;color:#b45309;\">Updated Total Bill: ₹" + (data.total || 0) + "</div>";
+        document.getElementById("custEditNoteTxt").textContent = data.edit_note;
+        document.getElementById("custEditUpdatedList").innerHTML = "<strong>Available Items (Will Be Fulfilled):</strong>" + listHtml;
+        if (b) b.style.display = "block";
+        if (lastShownNote !== data.edit_note) {
+          lastShownNote = data.edit_note;
+          if (typeof playSound === "function") playSound("win");
+          if (typeof showToast === "function") showToast("⚠️ Store updated your order (out-of-stock item removed).");
+        }
+      }
+    } catch (e) {}
+  }, 4000);
+})();
+</script>
+
 </body>
 </html>

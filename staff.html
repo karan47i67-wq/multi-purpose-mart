@@ -3750,11 +3750,15 @@ window.saveEditedOrder = async function() {
   const btn = document.getElementById("saveEditOrdBtn");
   btn.disabled = true; btn.textContent = "Saving...";
   try {
+    const origItems = parseItems(editingOrderObj.items) || [];
+    const cutNames = origItems.filter(oi => !editingOrderItems.some(ni => String(ni.name).toLowerCase() === String(oi.name).toLowerCase())).map(x => x.name);
+    const autoNote = cutNames.length > 0 ? ("Item(s) out of stock & removed by store: " + cutNames.join(", ") + ". Only the remaining available items below will be fulfilled.") : "Store owner updated your order items.";
     const { error } = await sb.rpc("mart_edit_order_items", {
       p_pin: managerPin,
       p_id: String(editingOrderObj.id),
       p_items: editingOrderItems,
-      p_total: newTotal
+      p_total: newTotal,
+      p_note: autoNote
     });
     if (error) throw error;
     document.getElementById("mgrEditOrderModal").classList.add("hidden");
