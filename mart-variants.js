@@ -1,0 +1,242 @@
+(function () {
+  const isStaff = location.pathname.includes("staff");
+  let vMap = {};
+
+  async function loadAllVariants() {
+    if (typeof sb === "undefined" || !sb) return;
+    try {
+      const { data } = await sb.from("product_variants").select("*").order("price", { ascending: true }).range(0, 9999);
+      if (Array.isArray(data)) {
+        vMap = {};
+        data.forEach(v => {
+          const pid = String(v.product_id);
+          if (!vMap[pid]) vMap[pid] = [];
+          vMap[pid].push(v);
+        });
+        window.martVariantsMap = vMap;
+      }
+    } catch (e) {}
+  }
+
+  function buildVariantSelectorUI(prefix, initialList) {
+    const box = document.createElement("div");
+    box.id = prefix + "_varBox";
+    box.style.cssText = "background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0;";
+
+    let mode = (initialList && initialList.length > 0)
+      ? (String(initialList[0].variant_name).startsWith("₹") ? "RATE" : "WEIGHT")
+      : "NONE";
+    let items = Array.isArray(initialList)
+      ? initialList.map(x => ({ name: x.variant_name, price: Number(x.price) }))
+      : [];
+
+    box.innerHTML =
+      '<div style="font-size:12px;font-weight:800;color:var(--gold);margin-bottom:6px;">Add Variants / Options?</div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
+        '<button type="button" data-m="NONE" class="btn btn-sm" style="flex:1;">No (Single Price)</button>' +
+        '<button type="button" data-m="RATE" class="btn btn-sm" style="flex:1;">💵 Rate Only</button>' +
+        '<button type="button" data-m="WEIGHT" class="btn btn-sm" style="flex:1;">⚖️ Weight & Rate</button>' +
+      '</div>' +
+      '<div data-role="list" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;"></div>' +
+      '<div data-role="rateForm" style="display:none;gap:6px;">' +
+        '<input data-role="rateInp" class="input" type="number" step="0.01" placeholder="Enter Rate (e.g. 5, 10, 20)" style="flex:1;" />' +
+        '<button type="button" data-role="addRateBtn" class="btn btn-gold btn-sm">+ Add Rate</button>' +
+      '</div>' +
+      '<div data-role="weightForm" style="display:none;grid-template-columns:1.2fr 1fr auto;gap:6px;">' +
+        '<input data-role="wNameInp" class="input" placeholder="Weight (e.g. 500g, 1kg)" />' +
+        '<input data-role="wPriceInp" class="input" type="number" step="0.01" placeholder="₹ Rate" />' +
+        '<button type="button" data-role="addWeightBtn" class="btn btn-gold btn-sm">+ Add</button>' +
+      '</div>';
+
+    const listEl = box.querySelector('[data-role="list"]');
+    const rateForm = box.querySelector('[data-role="rateForm"]');
+    const weightForm = box.querySelector('[data-role="weightForm"]');
+
+    function syncUI() {
+      box.querySelectorAll("button[data-m]").forEach(b => {
+        b.className = "btn btn-sm " + (b.dataset.m === mode ? "btn-gold" : "btn-ghost");
+      });
+      rateForm.style.display = mode === "RATE" ? "flex" : "none";
+      weightForm.style.display = mode === "WEIGHT" ? "grid" : "none";
+      listEl.innerHTML = "";
+      items.forEach((it, idx) => {
+        const pill = document.createElement("span");
+        pill.className = "btn btn-ghost btn-sm";
+        pill.style.cssText = "font-size:11px;padding:3px 8px;border-color:var(--gold);";
+        pill.textContent = (mode === "RATE" ? ("₹" + it.price) : (it.name + " · ₹" + it.price)) + " ✕";
+        pill.onclick = () => { items.splice(idx, 1); syncUI(); };
+        listEl.appendChild(pill);
+      });
+    }
+
+    box.querySelectorAll("button[data-m]").forEach(b => {
+      b.onclick = () => { mode = b.dataset.m; if (mode === "NONE") items = []; syncUI(); };
+    });
+
+    box.querySelector('[data-role="addRateBtn"]').onclick = () => {
+      const inp = box.querySelector('[data-role="rateInp"]');
+      const pr = Number(inp.value || 0);
+      if (pr <= 0) { if (typeof showToast === "function") showToast("Enter valid ₹ rate"); return; }
+      items.push({ name: "₹" + pr, price: pr });
+      inp.value = "";
+      syncUI();
+    };
+
+    box.querySelector('[data-role="addWeightBtn"]').onclick = () => {
+      const wInp = box.querySelector('[data-role="wNameInp"]');
+      const pInp = box.querySelector('[data-role="wPriceInp"]');
+      const wn = wInp.value.trim();
+      const pr = Number(pInp.value || 0);
+      if (!wn || pr <= 0) { if (typeof showToast === "function") showToast("Enter weight & rate"); return; }
+      items.push({ name: wn, price: pr });
+      wInp.value = ""; pInp.value = "";
+      syncUI();
+    };
+
+    box.getVariants = () => (mode === "NONE" ? [] : items);
+    box.resetVariants = () => { mode = "NONE"; items = []; syncUI(); };
+    syncUI();
+    return box;
+  }
+  async function saveProductVariantsToDB(productId, variantsList) {
+    if (typeof sb === "undefined" || !sb || !productId) return;
+    await sb.from("product_variants").delete().eq("product_id", productId);
+    if (variantsList && variantsList.length > 0) {
+      const rows = variantsList.map(v => ({
+        product_id: productId,
+        variant_name: v.name,
+        price: Number(v.price),
+        stock_qty: 999999
+      }));
+      await sb.from("product_variants").insert(rows);
+    }
+    await loadAllVariants();
+  }
+
+  if (isStaff) {
+    function mountStaffForms() {
+      const addBtn = document.getElementById("addProdBtn");
+      if (addBtn && !document.getElementById("newProd_varBox")) {
+        const vUI = buildVariantSelectorUI("newProd", []);
+        addBtn.parentElement.insertBefore(vUI, addBtn);
+        let cachedName = "";
+        const nameInp = document.getElementById("newProdName");
+        if (nameInp) nameInp.addEventListener("input", () => { if (nameInp.value.trim()) cachedName = nameInp.value.trim(); });
+
+        addBtn.addEventListener("click", () => {
+          const list = vUI.getVariants();
+          const targetName = (nameInp ? nameInp.value.trim() : "") || cachedName;
+          vUI.resetVariants();
+          cachedName = "";
+          if (list.length === 0 || !targetName) return;
+          let tries = 0;
+          const timer = setInterval(async () => {
+            tries++;
+            if (tries > 15 || typeof sb === "undefined" || !sb) { clearInterval(timer); return; }
+            const { data } = await sb.from("products").select("id").ilike("name", targetName).order("id", { ascending: false }).limit(1);
+            if (data && data[0]) {
+              clearInterval(timer);
+              await saveProductVariantsToDB(data[0].id, list);
+              if (typeof showToast === "function") showToast("✅ Item + " + list.length + " Variants Saved!");
+            }
+          }, 450);
+        }, true);
+      }
+
+      const editModal = Array.from(document.querySelectorAll(".modal-bg")).find(m => !m.classList.contains("hidden") && (m.textContent.includes("Edit Item") || m.textContent.includes("Save Changes")));
+      if (editModal) {
+        const nameInp = editModal.querySelector("input[type='text']");
+        const saveBtn = Array.from(editModal.querySelectorAll("button")).find(b => b.textContent.includes("Save"));
+        if (nameInp && saveBtn && editModal.dataset.varMounted !== nameInp.value) {
+          const oldBox = document.getElementById("editProd_varBox");
+          if (oldBox) oldBox.remove();
+          const prod = (typeof allProducts !== "undefined" ? allProducts : []).find(p => String(p.name).trim() === nameInp.value.trim());
+          if (prod) {
+            editModal.dataset.varMounted = nameInp.value;
+            const vUI = buildVariantSelectorUI("editProd", vMap[String(prod.id)] || []);
+            saveBtn.parentElement.insertBefore(vUI, saveBtn);
+            if (!saveBtn.dataset.varSaveBound) {
+              saveBtn.dataset.varSaveBound = "1";
+              saveBtn.addEventListener("click", () => {
+                const updated = vUI.getVariants();
+                setTimeout(async () => {
+                  await saveProductVariantsToDB(prod.id, updated);
+                  delete editModal.dataset.varMounted;
+                  if (typeof showToast === "function") showToast("✅ Product & Variants Updated!");
+                }, 600);
+              }, true);
+            }
+          }
+        }
+      }
+    }
+    setInterval(mountStaffForms, 600);
+  } else {
+    const st = document.createElement("style");
+    st.textContent = ".mv-pill-bar{display:flex;gap:4px;overflow-x:auto;padding:3px 0;margin:3px 0;scrollbar-width:none}.mv-pill-bar::-webkit-scrollbar{display:none}.mv-pill{flex-shrink:0;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer}.mv-pill.active{border-color:#16a34a;background:#dcfce7;color:#15803d;font-weight:800}";
+    document.head.appendChild(st);
+    const picked = {};
+
+    function drawPills() {
+      if (typeof allProducts === "undefined" || !Array.isArray(allProducts)) return;
+      document.querySelectorAll("#productGrid > div").forEach(card => {
+        if (card.querySelector(".mv-pill-bar")) return;
+        const titleEl = Array.from(card.querySelectorAll("div,h3,h4,strong")).find(el => el.children.length === 0 && allProducts.some(p => String(p.name).trim() === el.textContent.trim()));
+        if (!titleEl) return;
+        const prod = allProducts.find(p => String(p.name).trim() === titleEl.textContent.trim());
+        const vars = prod ? vMap[String(prod.id)] : null;
+        if (!vars || vars.length === 0) return;
+
+        const bar = document.createElement("div");
+        bar.className = "mv-pill-bar";
+        const priceEl = Array.from(card.querySelectorAll("div,span,strong")).find(el => el.children.length === 0 && /^₹\s*\d+/.test(el.textContent.trim()));
+        const addBtn = Array.from(card.querySelectorAll("button")).find(b => b.textContent.includes("Add"));
+
+        function selectV(v, btn) {
+          picked[prod.id] = v;
+          bar.querySelectorAll(".mv-pill").forEach(x => x.classList.remove("active"));
+          if (btn) btn.classList.add("active");
+          if (priceEl) priceEl.textContent = "₹" + Math.round(Number(v.price) || 0);
+        }
+
+        vars.forEach((v, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "mv-pill" + (i === 0 ? " active" : "");
+          b.textContent = v.variant_name;
+          b.onclick = (e) => { e.stopPropagation(); selectV(v, b); };
+          bar.appendChild(b);
+          if (i === 0) selectV(v, b);
+        });
+
+        if (addBtn) {
+          addBtn.onclick = (e) => {
+            e.stopPropagation();
+            const v = picked[prod.id] || vars[0];
+            const key = String(prod.id) + "_v_" + v.id;
+            const lbl = String(v.variant_name).startsWith("₹") ? (v.variant_name + " Pack") : v.variant_name;
+            if (typeof cart !== "undefined") {
+              if (!cart[key]) cart[key] = { id: key, product_id: prod.id, name: prod.name + " (" + lbl + ")", price: Math.round(Number(v.price) || 0), qty: 0 };
+              cart[key].qty += 1;
+              if (typeof playSound === "function") playSound("tap");
+              if (typeof updateCartBar === "function") updateCartBar();
+              if (typeof showToast === "function") showToast("Added " + prod.name + " (" + lbl + ")");
+            }
+          };
+        }
+        titleEl.insertAdjacentElement("afterend", bar);
+      });
+    }
+    setInterval(drawPills, 800);
+  }
+
+  let tries = 0;
+  const boot = setInterval(async () => {
+    tries++;
+    if (typeof sb !== "undefined" && sb) {
+      clearInterval(boot);
+      await loadAllVariants();
+      if (!isStaff && typeof renderGrid === "function") renderGrid();
+    } else if (tries > 30) clearInterval(boot);
+  }, 250);
+})();
