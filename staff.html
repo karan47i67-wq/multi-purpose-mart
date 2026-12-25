@@ -2350,7 +2350,7 @@ function renderMgrSettings() {
   const qrImg = document.createElement('img');
   qrImg.alt = 'Store QR Code';
   qrImg.style.cssText = 'width:210px;height:210px;display:block;border-radius:8px;';
-  qrImg.src = 'https://qrserver.com + encodeURIComponent(liveUrl);
+  qrImg.src = 'https://qrserver.com' + encodeURIComponent(liveUrl);
   qrBox.appendChild(qrImg);
   const urlTxt = el('div', '', liveUrl.replace(/^https?:\/\//, ''));
   urlTxt.style.cssText = 'font-size:13px;color:var(--gold);font-weight:800;margin-top:8px';
