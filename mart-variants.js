@@ -173,7 +173,16 @@
           const prod = (typeof allProducts !== "undefined" ? allProducts : []).find(p => String(p.name).trim() === nameInp.value.trim());
           if (prod) {
             editModal.dataset.varMounted = nameInp.value;
+            loadAllVariants().then(() => {
+              const oldB = document.getElementById("editProd_varBox");
+              if (oldB) oldB.remove();
+              const freshUI = buildVariantSelectorUI("editProd", vMap[String(prod.id)] || []);
+              const bRow = saveBtn.parentElement;
+              bRow.parentElement.insertBefore(freshUI, bRow);
+              saveBtn._activeVarUI = freshUI;
+            });
             const vUI = buildVariantSelectorUI("editProd", vMap[String(prod.id)] || []);
+            saveBtn._activeVarUI = vUI;
             // Insert BEFORE the parent row of Cancel & Save Changes so it gets 100% full width!
             const btnRow = saveBtn.parentElement;
             btnRow.parentElement.insertBefore(vUI, btnRow);
@@ -183,7 +192,7 @@
               saveBtn.addEventListener("click", async (e) => {
                 e.stopImmediatePropagation();
                 e.preventDefault();
-                const updated = vUI.getVariants();
+                const updated = (saveBtn._activeVarUI || vUI).getVariants();
                 const newNm = nameInp.value.trim();
                 const numInps = editModal.querySelectorAll("input[type='number']");
                 const newPr = numInps[0] ? Number(numInps[0].value || prod.price) : prod.price;
