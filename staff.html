@@ -4173,20 +4173,6 @@ window.nvAddOption = async function(label, price) {
 })();
 </script>
 
-<script>
-(function __autoSyncVariantsBoot() {
-  let tries = 0;
-  const t = setInterval(async () => {
-    tries++;
-    if (typeof sb !== "undefined" && sb && typeof syncStoreMetaSafe === "function") {
-      clearInterval(t);
-      await syncStoreMetaSafe();
-    } else if (tries > 25) {
-      clearInterval(t);
-    }
-  }, 300);
-})();
-</script>
 
 <div id="posVarPickModal" class="modal-bg hidden" style="z-index:99999;" onclick="if(event.target===this)this.classList.add('hidden')">
   <div class="modal" style="max-width:360px;text-align:center;">

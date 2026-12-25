@@ -3354,39 +3354,56 @@ window.addEventListener('online', () => {
 })();
 </script>
 
-<script>
-(function __autoSyncVariantsBoot() {
-  let tries = 0;
-  const t = setInterval(async () => {
-    tries++;
-    if (typeof sb !== "undefined" && sb && typeof syncStoreMetaSafe === "function") {
-      clearInterval(t);
-      await syncStoreMetaSafe();
-    } else if (tries > 25) {
-      clearInterval(t);
-    }
-  }, 300);
-})();
-</script>
 
-<style id="martVariantStepperCss">
-  .mvs-list { display:flex; flex-direction:column; gap:5px; margin:7px 0 4px; width:100%; }
-  .mvs-row { display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:4px 8px; font-size:12px; }
+
+
+<style id="martCleanModernCustUI">
+  #productGrid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)) !important;
+    gap: 12px !important;
+    padding: 8px 0 24px !important;
+  }
+  #productGrid > div {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    padding: 10px !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+  }
+  #productGrid > div:active {
+    transform: scale(0.985);
+  }
+  #productGrid > div img {
+    height: 118px !important;
+    width: 100% !important;
+    object-fit: contain !important;
+    background: #f8fafc !important;
+    border-radius: 12px !important;
+    padding: 6px !important;
+    margin-bottom: 8px !important;
+  }
+  .mvs-list { display:flex; flex-direction:column; gap:5px; margin:6px 0 2px; width:100%; }
+  .mvs-row { display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:4px 7px; font-size:12px; }
   .mvs-lbl { font-weight:800; color:#0f172a; }
   .mvs-price { font-weight:800; color:#16a34a; margin-left:4px; }
-  .mvs-ctrl { display:flex; align-items:center; gap:6px; }
-  .mvs-btn { width:24px; height:24px; border-radius:6px; border:1px solid #cbd5e1; background:#fff; color:#0f172a; font-weight:900; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
+  .mvs-ctrl { display:flex; align-items:center; gap:5px; }
+  .mvs-btn { width:24px; height:24px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#0f172a; font-weight:900; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
   .mvs-btn.plus { background:#16a34a; border-color:#16a34a; color:#fff; }
   .mvs-qty { min-width:16px; text-align:center; font-weight:900; font-size:12px; color:#0f172a; }
 </style>
 <script>
-(function enableIndependentVariantCounters() {
-  function fmtVarLabel(vName) {
+(function martUnifiedCustomerController() {
+  function fmtLabel(vName) {
     const s = String(vName || "").trim();
     return s.startsWith("₹") ? (s + " Pack") : s;
   }
 
-  function renderAllVariantSteppers() {
+  window.applyCleanVariantSteppers = function() {
     if (typeof martVariantsMap === "undefined" || typeof allProducts === "undefined") return;
     document.querySelectorAll("#productGrid > div").forEach(card => {
       const titleEl = Array.from(card.querySelectorAll("div, h3, h4, strong")).find(el =>
@@ -3398,7 +3415,6 @@ window.addEventListener('online', () => {
       const vars = martVariantsMap[String(prod.id)];
       if (!vars || vars.length === 0) return;
 
-      // Hide generic single-price Add button on cards that have multi-pack/weight steppers
       Array.from(card.querySelectorAll("button")).forEach(b => {
         if (!b.classList.contains("mvs-btn") && (b.textContent.includes("Add") || b.textContent.trim() === "+" || b.textContent.trim() === "−")) {
           b.style.display = "none";
@@ -3417,7 +3433,7 @@ window.addEventListener('online', () => {
         const vKey = String(prod.id) + "_v_" + v.id;
         const curQty = (typeof cart !== "undefined" && cart[vKey]) ? Number(cart[vKey].qty || 0) : 0;
         const pr = Math.round(Number(v.price) || 0);
-        const label = fmtVarLabel(v.variant_name);
+        const label = fmtLabel(v.variant_name);
 
         const row = document.createElement("div");
         row.className = "mvs-row";
@@ -3448,7 +3464,7 @@ window.addEventListener('online', () => {
           if (cart[vKey].qty <= 0) delete cart[vKey];
           if (typeof playSound === "function") playSound("tap");
           if (typeof updateCartBar === "function") updateCartBar();
-          renderAllVariantSteppers();
+          window.applyCleanVariantSteppers();
         };
 
         const qTxt = document.createElement("span");
@@ -3468,7 +3484,7 @@ window.addEventListener('online', () => {
           cart[vKey].qty += 1;
           if (typeof playSound === "function") playSound("tap");
           if (typeof updateCartBar === "function") updateCartBar();
-          renderAllVariantSteppers();
+          window.applyCleanVariantSteppers();
         };
 
         ctrl.append(bMinus, qTxt, bPlus);
@@ -3476,20 +3492,29 @@ window.addEventListener('online', () => {
         listEl.appendChild(row);
       });
     });
+  };
+
+  // Hook into renderGrid so steppers attach immediately on every render without background polling lag
+  if (typeof window.renderGrid === "function") {
+    const _origRenderGrid = window.renderGrid;
+    window.renderGrid = function() {
+      _origRenderGrid.apply(this, arguments);
+      window.applyCleanVariantSteppers();
+    };
   }
 
-  setInterval(renderAllVariantSteppers, 700);
+  // Sync latest products + variants on load and whenever user returns to the app tab
+  async function fullLiveSync() {
+    if (typeof sb === "undefined" || !sb) return;
+    if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
+    if (typeof loadProducts === "function") await loadProducts();
+    window.applyCleanVariantSteppers();
+  }
+
+  window.addEventListener("load", () => setTimeout(fullLiveSync, 400));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) fullLiveSync(); });
 })();
 </script>
 
-<script>
-(function __liveVariantsPoller() {
-  setInterval(async () => {
-    if (typeof sb !== "undefined" && sb && typeof syncStoreMetaSafe === "function") {
-      await syncStoreMetaSafe();
-    }
-  }, 8000);
-})();
-</script>
 </body>
 </html>
