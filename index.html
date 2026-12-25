@@ -3368,7 +3368,7 @@ window.addEventListener('online', () => {
 <script>
 (function fixVariantCartPlusMinus() {
   document.addEventListener("click", (e) => {
-    const btn = e.target && e.target.closest("#cartModal button, #cartItems button, .cart-row button");
+    const btn = e.target && e.target.closest("#checkoutModal button, #cartList button, .cart-row button");
     if (!btn || typeof cart === "undefined") return;
     const txt = (btn.textContent || "").trim();
     if (txt !== "+" && txt !== "-" && txt !== "−") return;
