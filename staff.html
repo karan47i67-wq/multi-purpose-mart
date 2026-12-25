@@ -1562,7 +1562,10 @@ function renderMgrOrders() {
     const bPrintOrd = el('button', 'btn btn-ghost btn-sm', '🖨️ Print Bill');
     bPrintOrd.type = 'button';
     bPrintOrd.onclick = () => { if (window.printMartReceipt) window.printMartReceipt({ orderNo: o.order_no, customerName: o.customer_name, payment: o.payment_method || "CASH", items: parseItems(o.items), total: o.total }); else window.print(); };
-    actions.append(bVer, bDel, bPrintOrd, bCall, bCan);
+    const bEditOrd = el('button', 'btn btn-ghost btn-sm', '✏️ Edit Items');
+    bEditOrd.type = 'button';
+    bEditOrd.onclick = () => window.openEditOrderModal(o);
+    actions.append(bVer, bDel, bEditOrd, bPrintOrd, bCall, bCan);
     card.append(head, cust, addr, payTag, listBox, actions);
     box.appendChild(card);
   });
@@ -3622,6 +3625,146 @@ window.printMartReceipt = function(bill) {
   box.style.display = "block";
   window.print();
   setTimeout(() => { box.style.display = "none"; }, 500);
+};
+</script>
+
+
+<div id="mgrEditOrderModal" class="modal-bg hidden">
+  <div class="modal" style="max-width:460px;max-height:90vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3 id="editOrdTitle" style="margin:0;color:var(--gold);">✏️ Edit Order</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('mgrEditOrderModal').classList.add('hidden')">✕</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Out-of-stock item cut karo, quantity adjust karo, ya badalwan item add karo:</p>
+    <div id="editOrdItemsList" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <input id="editOrdSearch" class="input" placeholder="Search store item to add..." oninput="renderEditOrdSearch()" style="flex:1;" />
+    </div>
+    <div id="editOrdSearchRes" style="max-height:130px;overflow-y:auto;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <input id="editOrdCustomNm" class="input" placeholder="Custom item name" style="flex:2;" />
+      <input id="editOrdCustomPr" class="input" type="number" placeholder="₹ Price" style="flex:1;" />
+      <button type="button" class="btn btn-ghost btn-sm" onclick="addCustomToEditOrd()">+ Add</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:900;color:var(--gold);padding:8px 0;border-top:1px solid var(--border);margin-bottom:10px;">
+      <span>Updated Total</span>
+      <span id="editOrdTotal">₹0</span>
+    </div>
+    <button type="button" id="saveEditOrdBtn" class="btn btn-gold w-full" onclick="saveEditedOrder()">✓ Save Updated Order & Bill</button>
+  </div>
+</div>
+<script>
+let editingOrderObj = null;
+let editingOrderItems = [];
+
+window.openEditOrderModal = function(o) {
+  editingOrderObj = o;
+  editingOrderItems = JSON.parse(JSON.stringify(parseItems(o.items) || []));
+  document.getElementById("editOrdTitle").textContent = "✏️ Edit Order #" + o.order_no + " (" + (o.customer_name || "Customer") + ")";
+  document.getElementById("editOrdSearch").value = "";
+  document.getElementById("editOrdSearchRes").innerHTML = "";
+  renderEditOrdItems();
+  document.getElementById("mgrEditOrderModal").classList.remove("hidden");
+};
+
+function renderEditOrdItems() {
+  const box = document.getElementById("editOrdItemsList");
+  box.innerHTML = "";
+  let total = 0;
+  if (editingOrderItems.length === 0) {
+    box.innerHTML = "<div style=\"font-size:12px;color:var(--red);padding:6px;\">⚠️ Saare items cut ho gaye ne. Ghata-ghat 1 item rakho ya order cancel karo.</div>";
+  }
+  editingOrderItems.forEach((it, idx) => {
+    const qty = Number(it.qty || 1);
+    const pr = Math.round(Number(it.price || 0));
+    const sub = qty * pr;
+    total += sub;
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);gap:6px;";
+    row.innerHTML = `
+      <div style="flex:1;">
+        <div style="font-weight:700;font-size:13px;">${it.name}</div>
+        <div style="font-size:11px;color:var(--muted);">₹${pr} × ${qty} = <strong>₹${sub}</strong></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="chgEditOrdQty(${idx}, -1)">−</button>
+        <strong style="min-width:18px;text-align:center;">${qty}</strong>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="chgEditOrdQty(${idx}, 1)">+</button>
+        <button type="button" class="btn btn-danger btn-sm" title="Cut Item" onclick="delEditOrdItem(${idx})">✕</button>
+      </div>
+    `;
+    box.appendChild(row);
+  });
+  document.getElementById("editOrdTotal").textContent = "₹" + total;
+}
+
+window.chgEditOrdQty = function(idx, delta) {
+  if (!editingOrderItems[idx]) return;
+  const next = (Number(editingOrderItems[idx].qty) || 1) + delta;
+  if (next <= 0) editingOrderItems.splice(idx, 1);
+  else editingOrderItems[idx].qty = next;
+  renderEditOrdItems();
+};
+
+window.delEditOrdItem = function(idx) {
+  editingOrderItems.splice(idx, 1);
+  renderEditOrdItems();
+};
+
+window.renderEditOrdSearch = function() {
+  const q = (document.getElementById("editOrdSearch").value || "").trim().toLowerCase();
+  const res = document.getElementById("editOrdSearchRes");
+  res.innerHTML = "";
+  if (!q) return;
+  (allProducts || []).filter(p => (p.name || "").toLowerCase().includes(q)).slice(0, 15).forEach(p => {
+    const r = document.createElement("div");
+    r.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:4px 6px;border-bottom:1px solid var(--border);font-size:12px;";
+    r.innerHTML = `<span>${p.name} (₹${Math.round(Number(p.price)||0)})</span>`;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-gold btn-sm"; b.textContent = "+ Add";
+    b.onclick = () => {
+      const ex = editingOrderItems.find(x => String(x.id) === String(p.id));
+      if (ex) ex.qty = (Number(ex.qty) || 1) + 1;
+      else editingOrderItems.push({ id: String(p.id), name: p.name, price: Math.round(Number(p.price)||0), qty: 1 });
+      renderEditOrdItems();
+    };
+    r.appendChild(b);
+    res.appendChild(r);
+  });
+};
+
+window.addCustomToEditOrd = function() {
+  const nm = (document.getElementById("editOrdCustomNm").value || "").trim();
+  const pr = Math.round(Number(document.getElementById("editOrdCustomPr").value) || 0);
+  if (!nm || pr <= 0) { showToast("Enter item name and price"); return; }
+  editingOrderItems.push({ id: "c_" + Date.now(), name: nm, price: pr, qty: 1 });
+  document.getElementById("editOrdCustomNm").value = "";
+  document.getElementById("editOrdCustomPr").value = "";
+  renderEditOrdItems();
+};
+
+window.saveEditedOrder = async function() {
+  if (!editingOrderObj || !sb || !managerPin) return;
+  if (editingOrderItems.length === 0) { showToast("Add at least 1 item or cancel order"); return; }
+  const newTotal = editingOrderItems.reduce((s, it) => s + (Math.round(Number(it.price)||0) * (Number(it.qty)||1)), 0);
+  const btn = document.getElementById("saveEditOrdBtn");
+  btn.disabled = true; btn.textContent = "Saving...";
+  try {
+    const { error } = await sb.rpc("mart_edit_order_items", {
+      p_pin: managerPin,
+      p_id: String(editingOrderObj.id),
+      p_items: editingOrderItems,
+      p_total: newTotal
+    });
+    if (error) throw error;
+    document.getElementById("mgrEditOrderModal").classList.add("hidden");
+    showToast("✅ Order #" + editingOrderObj.order_no + " Updated (₹" + newTotal + ")");
+    await refreshManagerData(true);
+  } catch (err) {
+    showToast("Edit Error: " + (err && err.message ? err.message : "Failed"));
+  } finally {
+    btn.disabled = false; btn.textContent = "✓ Save Updated Order & Bill";
+  }
 };
 </script>
 
