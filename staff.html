@@ -2548,12 +2548,12 @@ function renderMgrSettings() {
 <div id="mgrVariantModal" class="modal-bg hidden">
   <div class="modal" style="max-width:440px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <h3 id="varModalTitle" style="margin:0;color:var(--gold);">⚖️ Add Pack Rates or Sizes</h3>
+      <h3 id="varModalTitle" style="margin:0;color:var(--gold);">⚖️ Add Pack Rates or Weight & Rate</h3>
       <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('mgrVariantModal').classList.add('hidden')">✕</button>
     </div>
     <div style="display:flex;gap:6px;margin-bottom:10px;">
       <button type="button" id="varTabRateOnly" class="btn btn-gold btn-sm w-full" onclick="switchVarInputMode('RATE')">💵 Sirf Rates (₹5 / ₹10 / ₹20)</button>
-      <button type="button" id="varTabSizeRate" class="btn btn-ghost btn-sm w-full" onclick="switchVarInputMode('SIZE')">⚖️ Grams / Size + Rate</button>
+      <button type="button" id="varTabSizeRate" class="btn btn-ghost btn-sm w-full" onclick="switchVarInputMode('SIZE')">⚖️ Weight & Rate (Grams / Kg)</button>
     </div>
     <div id="varExistingList" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:10px;max-height:170px;overflow-y:auto;"></div>
     <div id="varModeRateBox">
@@ -2570,8 +2570,16 @@ function renderMgrSettings() {
       </div>
     </div>
     <div id="varModeSizeBox" class="hidden">
-      <div style="display:grid;grid-template-columns:1.4fr 1fr auto;gap:6px;">
-        <input id="newVarName" class="input" placeholder="e.g. 500g, 1kg, 2L" />
+      <div style="display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('newVarName').value='100g';document.getElementById('newVarPrice').focus()">100g</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('newVarName').value='250g';document.getElementById('newVarPrice').focus()">250g</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('newVarName').value='500g';document.getElementById('newVarPrice').focus()">500g</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('newVarName').value='1kg';document.getElementById('newVarPrice').focus()">1kg</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('newVarName').value='2kg';document.getElementById('newVarPrice').focus()">2kg</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('newVarName').value='5kg';document.getElementById('newVarPrice').focus()">5kg</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1.3fr 1fr auto;gap:6px;">
+        <input id="newVarName" class="input" placeholder="Weight (e.g. 500g, 1kg)" />
         <input id="newVarPrice" class="input" type="number" step="0.01" placeholder="₹ Rate" />
         <button type="button" id="addVarBtn" class="btn btn-gold btn-sm" onclick="saveNewProductVariant()">+ Add</button>
       </div>
@@ -2661,7 +2669,7 @@ setInterval(() => {
     vb.type = "button";
     vb.className = "btn btn-ghost btn-sm";
     vb.style.cssText = "margin-left:6px;border-color:var(--gold);color:var(--gold);font-size:11px;";
-    vb.textContent = vCount > 0 ? ("⚖️ Sizes (" + vCount + ")") : "⚖️ + Sizes";
+    vb.textContent = vCount > 0 ? ("⚖️ Options (" + vCount + ")") : "⚖️ Weight / Rates";
     vb.onclick = (e) => { e.stopPropagation(); window.openProductVariantsModal(prod); };
     const btnHolder = row.querySelector("div:last-child") || row;
     btnHolder.appendChild(vb);
