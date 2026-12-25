@@ -154,9 +154,6 @@
   <link rel="manifest" href="/manifest-staff.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<script src="https://cloudflare.com"></script>
-<script src="https://cloudflare.com"></script>
-<script src="https://cloudflare.com"></script>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -2351,59 +2348,55 @@ function renderMgrSettings() {
   const qrBox = el("div");
   qrBox.id = "storeQrPosterArea";
   qrBox.style.cssText = "background:#fff;padding:16px;border-radius:16px;display:inline-block;margin:8px auto;box-shadow:0 4px 14px rgba(0,0,0,0.08);";
-  const qrCanvasHost = document.createElement("div");
-  qrCanvasHost.style.cssText = "width:210px;height:210px;margin:0 auto;";
-  qrBox.appendChild(qrCanvasHost);
-
-  const hdCanvas = document.createElement("canvas");
-  if (window.QRCode) {
-    new window.QRCode(qrCanvasHost, { text: liveUrl, width: 210, height: 210, colorDark: "#000000", colorLight: "#ffffff", correctLevel: window.QRCode.CorrectLevel.H });
-  }
+  const qrImg = document.createElement("img");
+  qrImg.alt = "Store QR Code";
+  qrImg.crossOrigin = "anonymous";
+  qrImg.style.cssText = "width:210px;height:210px;display:block;border-radius:8px;background:#fff;";
+  qrImg.src = "https://quickchart.io" + encodeURIComponent(liveUrl);
+  qrImg.onerror = () => {
+    qrImg.onerror = null;
+    qrImg.src = "https://qrserver.com" + encodeURIComponent(liveUrl);
+  };
+  qrBox.appendChild(qrImg);
 
   const urlTxt = el("div", "", liveUrl.replace(/^https?:\/\//, ""));
   urlTxt.style.cssText = "font-size:13px;color:var(--gold);font-weight:800;margin-top:8px";
 
-  const bPrint = el("button", "btn btn-gold", "📄 Download High-Quality QR PDF");
+  const bPrint = el("button", "btn btn-gold", "📄 Save / Download High-Quality QR PDF");
   bPrint.type = "button";
   bPrint.style.marginTop = "12px";
   bPrint.onclick = () => {
-    try {
-      const tmp = document.createElement("div");
-      new window.QRCode(tmp, { text: liveUrl, width: 800, height: 800, colorDark: "#000000", colorLight: "#ffffff", correctLevel: window.QRCode.CorrectLevel.H });
-      const bigCanvas = tmp.querySelector("canvas");
-      const imgData = bigCanvas ? bigCanvas.toDataURL("image/png", 1.0) : (qrCanvasHost.querySelector("canvas")?.toDataURL("image/png", 1.0) || "");
-      if (!imgData || !window.jspdf) { window.print(); return; }
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      doc.setFillColor(246, 243, 234);
-      doc.rect(15, 18, 180, 255, "F");
-      doc.setDrawColor(22, 163, 74);
-      doc.setLineWidth(1.2);
-      doc.rect(15, 18, 180, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(26);
-      doc.setTextColor(15, 23, 42);
-      doc.text("MULTIPURPOSE STORE", 105, 42, { align: "center" });
-      doc.setFontSize(13);
-      doc.setTextColor(22, 163, 74);
-      doc.text("RURKA KALAN  •  SCAN, ORDER & ENJOY", 105, 52, { align: "center" });
-      doc.setFillColor(255, 255, 255);
-      doc.roundedRect(45, 65, 120, 120, 6, 6, "F");
-      doc.addImage(imgData, "PNG", 51, 71, 108, 108);
-      doc.setFontSize(16);
-      doc.setTextColor(15, 23, 42);
-      doc.text("Scan with Phone Camera to Order Online", 105, 202, { align: "center" });
-      doc.setFontSize(12);
-      doc.setTextColor(71, 85, 105);
-      doc.text("Home Delivery & Fast Store Pickup Available", 105, 211, { align: "center" });
-      doc.setFontSize(14);
-      doc.setTextColor(22, 163, 74);
-      doc.text(liveUrl.replace(/^https?:\/\//, ""), 105, 224, { align: "center" });
-      doc.save("MULTIPURPOSE-STORE-QR.pdf");
-      showToast("✅ High-Quality QR PDF Downloaded!");
-    } catch (e) {
-      window.print();
-    }
+    const w = window.open("", "_blank", "width=794,height=1123");
+    if (!w) { window.print(); return; }
+    w.document.write(`<!DOCTYPE html><html><head><title>MULTIPURPOSE-STORE-QR</title>
+    <style>
+      @page { size: A4 portrait; margin: 12mm; }
+      body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #fff; display: flex; justify-content: center; align-items: center; min-height: 95vh; }
+      .poster { width: 100%; max-width: 580px; border: 4px solid #16a34a; border-radius: 28px; background: #f6f3ea; padding: 36px 28px; text-align: center; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      h1 { margin: 0 0 8px; font-size: 34px; font-weight: 900; color: #0f172a; letter-spacing: 0.5px; }
+      .sub { font-size: 16px; font-weight: 800; color: #16a34a; margin: 0 0 24px; }
+      .qr-wrap { background: #fff; padding: 22px; border-radius: 24px; display: inline-block; box-shadow: 0 8px 24px rgba(0,0,0,0.08); border: 2px solid #e2e8f0; }
+      .qr-wrap img { width: 340px; height: 340px; display: block; }
+      .cta { font-size: 22px; font-weight: 800; color: #0f172a; margin: 24px 0 6px; }
+      .desc { font-size: 14px; color: #475569; margin: 0 0 18px; }
+      .url { display: inline-block; background: #16a34a; color: #fff; font-size: 17px; font-weight: 800; padding: 10px 24px; border-radius: 999px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    </style></head><body>
+    <div class="poster">
+      <h1>MULTIPURPOSE STORE</h1>
+      <div class="sub">RURKA KALAN • SCAN, ORDER & ENJOY</div>
+      <div class="qr-wrap"><img id="pQr" src="${qrImg.src}" /></div>
+      <div class="cta">Scan with Phone Camera to Order Online</div>
+      <div class="desc">Home Delivery & Fast Store Pickup Available</div>
+      <div class="url">${liveUrl.replace(/^https?:\/\//, "")}</div>
+    </div>
+    <script>
+      const img = document.getElementById("pQr");
+      function go() { setTimeout(() => { window.print(); }, 250); }
+      if (img.complete && img.naturalWidth > 0) go();
+      else { img.onload = go; img.onerror = go; }
+    <\/script>
+    </body></html>`);
+    w.document.close();
   };
   p2.append(h2, sub, qrBox, urlTxt, el("div", "", ""), bPrint);
 
