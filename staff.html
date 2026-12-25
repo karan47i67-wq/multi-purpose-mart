@@ -2386,7 +2386,12 @@ function filterInvList() {
       row.appendChild(th);
     }
     const info = el('div'); info.style.cssText = 'min-width:0;flex:1';
-    const nm = el('div', '', p.name); nm.style.cssText = 'font-weight:700;font-size:13px';
+    const nm = el('div', '', p.name); nm.style.cssText = 'font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+    const vbDirect = el('button', 'btn btn-ghost btn-sm', '⚖️ Variants');
+    vbDirect.type = 'button';
+    vbDirect.style.cssText = 'font-size:10px;padding:2px 7px;border-color:var(--gold);color:var(--gold);';
+    vbDirect.onclick = (ev) => { ev.stopPropagation(); window.openNativeVariantsModal(p); };
+    nm.appendChild(vbDirect);
     const ct = el('div', '', p.category + (p.image_url ? ' · 🖼️ Photo' : '')); ct.style.cssText = 'font-size:11px;color:var(--muted)';
     info.append(nm, ct);
 
@@ -4042,6 +4047,111 @@ window.saveEditedOrder = async function() {
     });
   }, 800);
 })();
+</script>
+
+
+<div id="nativeVarModal" class="modal-bg hidden" style="z-index:99999;">
+  <div class="modal" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3 id="nvTitle" style="margin:0;color:var(--gold);">⚖️ Item Variants & Rates</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('nativeVarModal').classList.add('hidden')">✕</button>
+    </div>
+    <div id="nvList" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:10px;max-height:190px;overflow-y:auto;"></div>
+    <div style="font-size:11px;font-weight:800;color:var(--gold);margin-bottom:4px;">Quick Pack Rates:</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="nvAddOption('₹5', 5)">+ ₹5</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="nvAddOption('₹10', 10)">+ ₹10</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="nvAddOption('₹20', 20)">+ ₹20</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="nvAddOption('₹30', 30)">+ ₹30</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="nvAddOption('₹50', 50)">+ ₹50</button>
+    </div>
+    <div style="font-size:11px;font-weight:800;color:var(--gold);margin-bottom:4px;">Or Weight + Rate:</div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('nvName').value='250g';document.getElementById('nvPrice').focus()">250g</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('nvName').value='500g';document.getElementById('nvPrice').focus()">500g</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('nvName').value='1kg';document.getElementById('nvPrice').focus()">1kg</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('nvName').value='2kg';document.getElementById('nvPrice').focus()">2kg</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1.3fr 1fr auto;gap:6px;">
+      <input id="nvName" class="input" placeholder="Weight / Label (e.g. 500g)" />
+      <input id="nvPrice" class="input" type="number" step="0.01" placeholder="₹ Rate" />
+      <button type="button" class="btn btn-gold btn-sm" onclick="nvAddOption(document.getElementById('nvName').value, Number(document.getElementById('nvPrice').value||0))">+ Add</button>
+    </div>
+  </div>
+</div>
+<script>
+let nvCurrentProd = null;
+
+window.openNativeVariantsModal = async function(prod) {
+  nvCurrentProd = prod;
+  const modal = document.getElementById("nativeVarModal");
+  document.getElementById("nvTitle").textContent = "⚖️ Variants: " + prod.name;
+  document.getElementById("nvName").value = "";
+  document.getElementById("nvPrice").value = "";
+  modal.classList.remove("hidden");
+  await nvLoadList();
+};
+
+async function nvLoadList() {
+  const box = document.getElementById("nvList");
+  if (!box || !nvCurrentProd || !window.sb) return;
+  box.innerHTML = "<div style=\"font-size:12px;color:var(--muted);\">Loading...</div>";
+  const { data, error } = await window.sb.from("product_variants").select("*").eq("product_id", nvCurrentProd.id).order("price", { ascending: true });
+  if (error) { box.innerHTML = "<div style=\"color:var(--red);font-size:12px;\">" + error.message + "</div>"; return; }
+  const rows = data || [];
+  if (rows.length === 0) {
+    box.innerHTML = "<div style=\"font-size:12px;color:var(--muted);\">No variants yet. Add Pack Rates or Weight + Rate below!</div>";
+    return;
+  }
+  box.innerHTML = "";
+  rows.forEach(v => {
+    const r = document.createElement("div");
+    r.style.cssText = "display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--border);";
+    const inN = document.createElement("input"); inN.className = "input"; inN.value = v.variant_name; inN.style.cssText = "flex:1.2;padding:4px 6px;font-size:12px;";
+    const inP = document.createElement("input"); inP.className = "input"; inP.type = "number"; inP.step = "0.01"; inP.value = v.price; inP.style.cssText = "flex:0.9;padding:4px 6px;font-size:12px;";
+    const bSave = document.createElement("button"); bSave.type = "button"; bSave.className = "btn btn-gold btn-sm"; bSave.textContent = "✓";
+    bSave.onclick = async () => {
+      const nn = inN.value.trim(); const np = Number(inP.value || 0);
+      if (!nn || np <= 0) { showToast("Enter valid label and rate"); return; }
+      const { error: e1 } = await window.sb.rpc("mart_manage_variant", { p_pin: managerPin, p_action: "EDIT", p_product_id: Number(nvCurrentProd.id), p_variant_id: Number(v.id), p_variant_name: nn, p_price: np });
+      if (e1) await window.sb.from("product_variants").update({ variant_name: nn, price: np }).eq("id", v.id);
+      showToast("✅ Saved " + nn + " (₹" + np + ")");
+      if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
+      await nvLoadList();
+    };
+    const bDel = document.createElement("button"); bDel.type = "button"; bDel.className = "btn btn-danger btn-sm"; bDel.textContent = "✕";
+    bDel.onclick = async () => {
+      const { error: e2 } = await window.sb.rpc("mart_manage_variant", { p_pin: managerPin, p_action: "DELETE", p_product_id: Number(nvCurrentProd.id), p_variant_id: Number(v.id) });
+      if (e2) await window.sb.from("product_variants").delete().eq("id", v.id);
+      showToast("Removed");
+      if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
+      await nvLoadList();
+    };
+    r.append(inN, inP, bSave, bDel);
+    box.appendChild(r);
+  });
+}
+
+window.nvAddOption = async function(label, price) {
+  const cleanL = String(label || "").trim();
+  const numP = Number(price || 0);
+  if (!nvCurrentProd || !window.sb || !cleanL || numP <= 0) { showToast("Enter valid label and rate"); return; }
+  const { error } = await window.sb.rpc("mart_manage_variant", {
+    p_pin: managerPin,
+    p_action: "ADD",
+    p_product_id: Number(nvCurrentProd.id),
+    p_variant_name: cleanL,
+    p_price: numP
+  });
+  if (error) {
+    await window.sb.from("product_variants").insert({ product_id: Number(nvCurrentProd.id), variant_name: cleanL, price: numP, stock_qty: 999999 });
+  }
+  document.getElementById("nvName").value = "";
+  document.getElementById("nvPrice").value = "";
+  showToast("✅ Added " + cleanL + " (₹" + numP + ")");
+  if (typeof syncStoreMetaSafe === "function") await syncStoreMetaSafe();
+  await nvLoadList();
+};
 </script>
 
 </body>
