@@ -178,6 +178,35 @@
     color: #0f172a !important;
   }
 </style>
+<style id="martB2CMobileUI">
+  body { background: #f4f6fb !important; color: #0f172a !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; }
+  #productGrid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; padding: 8px 0 90px !important; }
+  @media (min-width: 640px) { #productGrid { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)) !important; gap: 14px !important; } }
+  #productGrid > div {
+    background: #ffffff !important;
+    border: 1px solid #e8ecf4 !important;
+    border-radius: 16px !important;
+    padding: 10px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+  #productGrid > div img {
+    width: 100% !important;
+    height: 112px !important;
+    object-fit: contain !important;
+    background: #f8fafc !important;
+    border-radius: 12px !important;
+    padding: 6px !important;
+    margin-bottom: 6px !important;
+  }
+  #productGrid > div button {
+    border-radius: 10px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.2px !important;
+  }
+</style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
