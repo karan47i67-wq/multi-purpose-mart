@@ -289,6 +289,14 @@ window.makePureOfflineQR = function(text, size) {
   button, a, input, select, .b2c-card, .b2c-pill { touch-action: manipulation !important; }
 </style>
 <link rel="stylesheet" href="mart-anim.css" />
+<style id="martStaffScrollFix">
+  html, body, #managerView {
+    height: auto !important;
+    min-height: 100vh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+</style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -4081,6 +4089,78 @@ window.saveEditedOrder = async function() {
 
   document.addEventListener("change", patchDomLabels, true);
   setInterval(patchDomLabels, 600);
+})();
+</script>
+<script>
+(function fixStaffPosAddAndOptions() {
+  const modalHtml =
+    "<div id=\"staffPosVarModal\" class=\"modal-bg hidden\" style=\"z-index:99999;\" onclick=\"if(event.target===this)this.classList.add('hidden')\">" +
+      "<div class=\"modal\" style=\"max-width:360px;text-align:center;\">" +
+        "<h3 id=\"spvTitle\" style=\"margin:0 0 10px;color:var(--gold);\">Select Pack / Weight</h3>" +
+        "<div id=\"spvGrid\" style=\"display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;\"></div>" +
+        "<button type=\"button\" class=\"btn btn-ghost w-full btn-sm\" onclick=\"document.getElementById('staffPosVarModal').classList.add('hidden')\">Cancel</button>" +
+      "</div>" +
+    "</div>";
+
+  function addItemToPosCart(key, name, price) {
+    if (typeof posCart === "undefined") return;
+    if (!posCart[key]) posCart[key] = { id: key, name: name, price: Math.round(Number(price) || 0), qty: 0 };
+    posCart[key].qty += 1;
+    if (typeof renderMgrPos === "function") renderMgrPos();
+    if (typeof showToast === "function") showToast("✅ Added to Bill: " + name);
+    setTimeout(() => {
+      const billBox = document.getElementById("mgrPosBill") || document.getElementById("posBillBox") || Array.from(document.querySelectorAll("#tab-pos .panel, #mgrTabPos .panel")).pop();
+      if (billBox) billBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 80);
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest("button");
+    if (!btn) return;
+    const txt = (btn.textContent || "").trim();
+    if (!txt.includes("+ Add") && !txt.includes("Option")) return;
+
+    const posTab = btn.closest("#tab-pos, #mgrTabPos, #posList, #mgrPosList") || (document.querySelector("button.active")?.textContent.includes("Quick Bill") ? btn.closest(".row-item") : null);
+    if (!posTab || typeof allProducts === "undefined") return;
+
+    const row = btn.closest(".row-item") || btn.parentElement;
+    if (!row) return;
+    const rowTxt = row.textContent || "";
+    const prod = allProducts.find(p => p && p.name && rowTxt.includes(String(p.name).trim()));
+    if (!prod) return;
+
+    const vars = (window.martVariantsMap && window.martVariantsMap[String(prod.id)]) || [];
+    if (vars.length > 0) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (!document.getElementById("staffPosVarModal")) document.body.insertAdjacentHTML("beforeend", modalHtml);
+      document.getElementById("spvTitle").textContent = prod.name;
+      const grid = document.getElementById("spvGrid");
+      grid.innerHTML = "";
+      vars.forEach(v => {
+        const raw = String(v.variant_name || "").trim();
+        const pr = Math.round(Number(v.price) || 0);
+        const clean = (!raw || raw.toUpperCase() === "RS" || raw === "₹") ? ("₹" + pr) : raw;
+        const lbl = clean.startsWith("₹") ? (clean + " Pack") : clean;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn btn-gold";
+        b.textContent = clean + " (₹" + pr + ")";
+        b.onclick = () => {
+          addItemToPosCart(String(prod.id) + "_v_" + v.id, prod.name + " (" + lbl + ")", pr);
+          document.getElementById("staffPosVarModal").classList.add("hidden");
+        };
+        grid.appendChild(b);
+      });
+      document.getElementById("staffPosVarModal").classList.remove("hidden");
+    } else if (typeof posCart !== "undefined") {
+      // Ensure standard + Add also scrolls/updates cleanly
+      setTimeout(() => {
+        const billBox = document.getElementById("mgrPosBill") || document.getElementById("posBillBox");
+        if (billBox) billBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 80);
+    }
+  }, true);
 })();
 </script>
 </body>
