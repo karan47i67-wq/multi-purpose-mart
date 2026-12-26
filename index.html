@@ -175,8 +175,25 @@
   }
 </style>
 <style id="martNoZoomCss">
-  html, body { touch-action: manipulation !important; -ms-touch-action: manipulation !important; overscroll-behavior-y: contain; }
+  html, body { touch-action: manipulation !important; -ms-touch-action: manipulation !important;  }
   button, a, input, select, .b2c-card, .b2c-pill { touch-action: manipulation !important; }
+</style>
+<style id="martSmoothModalScrollCss">
+  #checkoutModal, #reviewModal, #confirmModal, #martCustItemModal {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    align-items: flex-start !important;
+    padding: 16px 10px 40px !important;
+  }
+  #checkoutModal .modal, #reviewModal .modal, #confirmModal .modal {
+    max-height: none !important;
+    overflow: visible !important;
+    margin: auto !important;
+  }
+  #cartList {
+    max-height: none !important;
+    overflow: visible !important;
+  }
 </style>
 </head>
 <body>
