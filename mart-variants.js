@@ -608,31 +608,43 @@
   }, 500);
 })();
 
+
 // ==========================================
-// EXACT B2C HORIZONTAL CARD + VISIBLE VARIANT PILLS RENDERER
+// EXACT B2C HORIZONTAL CARD + VISIBLE VARIANT PILLS RENDERER (MOBILE & LAPTOP)
 // ==========================================
 (function initExactB2CCardRenderer() {
   if (location.pathname.includes("staff")) return;
 
   const css = document.createElement("style");
+  css.id = "martBulletproofB2CCss";
   css.textContent =
-    "#productGrid{display:flex!important;flex-direction:column!important;gap:10px!important;padding:8px 0 95px!important}" +
-    ".b2c-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:12px;box-shadow:0 2px 8px rgba(15,23,42,0.04)}" +
-    ".b2c-top{display:flex;gap:12px;align-items:center}" +
-    ".b2c-left{width:84px;flex-shrink:0;text-align:center}" +
-    ".b2c-left img{width:84px;height:88px;object-fit:contain;background:#f8fafc;border:1px solid #eef2f6;border-radius:12px;padding:5px;display:block}" +
-    ".b2c-cat{display:inline-block;margin-top:4px;font-size:9px;font-weight:800;color:#4f46e5;background:#eef2ff;padding:2px 6px;border-radius:6px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
-    ".b2c-right{flex:1;min-width:0;text-align:left}" +
-    ".b2c-name{font-size:15px;font-weight:800;color:#0f172a;line-height:1.25;margin-bottom:4px}" +
-    ".b2c-rate-lbl{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase}" +
-    ".b2c-rate{font-size:17px;font-weight:900;color:#16a34a;margin-bottom:6px}" +
-    ".b2c-add{width:100%;padding:8px 12px;border-radius:10px;border:1.5px solid #2563eb;background:#eff6ff;color:#1d4ed8;font-size:13px;font-weight:800;cursor:pointer}" +
-    ".b2c-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed #e2e8f0}" +
-    ".b2c-pill{padding:5px 13px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;font-weight:800;cursor:pointer}" +
-    ".b2c-pill.active{border-color:#2563eb;background:#eff6ff;color:#1d4ed8}";
+    "#productGrid{display:grid!important;grid-template-columns:1fr!important;gap:12px!important;padding:8px 0 95px!important}" +
+    "@media(min-width:768px){#productGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}}" +
+    "@media(min-width:1100px){#productGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}" +
+    "#productGrid > .b2c-card{display:block!important;background:#ffffff!important;border:1px solid #e2e8f0!important;border-radius:16px!important;padding:12px!important;box-shadow:0 2px 8px rgba(15,23,42,0.04)!important;width:100%!important;box-sizing:border-box!important}" +
+    ".b2c-top{display:flex!important;flex-direction:row!important;gap:12px!important;align-items:center!important;width:100%!important}" +
+    ".b2c-left{width:88px!important;flex-shrink:0!important;text-align:center!important}" +
+    ".b2c-left img{width:88px!important;height:94px!important;object-fit:contain!important;background:#f8fafc!important;border:1px solid #eef2f6!important;border-radius:12px!important;padding:6px!important;display:block!important;margin:0!important}" +
+    ".b2c-cat{display:inline-block!important;margin-top:5px!important;font-size:10px!important;font-weight:800!important;color:#4f46e5!important;background:#eef2ff!important;padding:2px 7px!important;border-radius:6px!important;max-width:88px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}" +
+    ".b2c-right{flex:1!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;text-align:left!important}" +
+    ".b2c-name{font-size:15px!important;font-weight:800!important;color:#0f172a!important;line-height:1.25!important;margin-bottom:4px!important;word-break:break-word!important}" +
+    ".b2c-rate-row{display:flex!important;align-items:baseline!important;gap:6px!important;margin-bottom:8px!important}" +
+    ".b2c-rate-lbl{font-size:10px!important;font-weight:700!important;color:#64748b!important;text-transform:uppercase!important}" +
+    ".b2c-rate{font-size:18px!important;font-weight:900!important;color:#16a34a!important}" +
+    ".b2c-add{display:block!important;width:100%!important;padding:9px 14px!important;border-radius:10px!important;border:1.5px solid #2563eb!important;background:#eff6ff!important;color:#1d4ed8!important;font-size:13px!important;font-weight:800!important;text-align:center!important;cursor:pointer!important;white-space:nowrap!important}" +
+    ".b2c-pills{display:flex!important;flex-wrap:wrap!important;gap:7px!important;margin-top:10px!important;padding-top:9px!important;border-top:1px dashed #e2e8f0!important;width:100%!important}" +
+    ".b2c-pill{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;min-width:58px!important;padding:6px 14px!important;border-radius:999px!important;border:1.5px solid #cbd5e1!important;background:#ffffff!important;color:#0f172a!important;font-size:12px!important;font-weight:800!important;cursor:pointer!important;white-space:nowrap!important}" +
+    ".b2c-pill.active{border-color:#2563eb!important;background:#eff6ff!important;color:#1d4ed8!important}";
   document.head.appendChild(css);
 
   const selectedVar = {};
+
+  function formatCleanPillLabel(v) {
+    const raw = String(v.variant_name || "").trim();
+    const pr = Math.round(Number(v.price) || 0);
+    if (!raw || raw.toUpperCase() === "RS" || raw === "₹") return "₹" + pr;
+    return raw;
+  }
 
   function rebuildB2CCards() {
     if (typeof allProducts === "undefined" || !Array.isArray(allProducts)) return;
@@ -674,13 +686,15 @@
       nm.className = "b2c-name";
       nm.textContent = prod.name;
 
-      const rLbl = document.createElement("div");
+      const rRow = document.createElement("div");
+      rRow.className = "b2c-rate-row";
+      const rLbl = document.createElement("span");
       rLbl.className = "b2c-rate-lbl";
       rLbl.textContent = "Rate";
-
-      const rVal = document.createElement("div");
+      const rVal = document.createElement("span");
       rVal.className = "b2c-rate";
       rVal.textContent = "₹" + Math.round(Number(activeV ? activeV.price : prod.price) || 0);
+      rRow.append(rLbl, rVal);
 
       const addBtn = document.createElement("button");
       addBtn.type = "button";
@@ -691,8 +705,9 @@
         if (typeof cart === "undefined") return;
         const curV = selectedVar[prod.id] || null;
         if (curV) {
+          const cleanName = formatCleanPillLabel(curV);
           const k = String(prod.id) + "_v_" + curV.id;
-          const lbl = String(curV.variant_name).startsWith("₹") ? (curV.variant_name + " Pack") : curV.variant_name;
+          const lbl = cleanName.startsWith("₹") ? (cleanName + " Pack") : cleanName;
           if (!cart[k]) cart[k] = { id: k, product_id: prod.id, name: prod.name + " (" + lbl + ")", price: Math.round(Number(curV.price) || 0), qty: 0 };
           cart[k].qty += 1;
           if (typeof showToast === "function") showToast("Added " + prod.name + " (" + lbl + ")");
@@ -706,7 +721,7 @@
         if (typeof updateCartBar === "function") updateCartBar();
       };
 
-      right.append(nm, rLbl, rVal, addBtn);
+      right.append(nm, rRow, addBtn);
       top.append(left, right);
       card.appendChild(top);
 
@@ -717,7 +732,7 @@
           const pb = document.createElement("button");
           pb.type = "button";
           pb.className = "b2c-pill" + (activeV && v.id === activeV.id ? " active" : "");
-          pb.textContent = v.variant_name;
+          pb.textContent = formatCleanPillLabel(v);
           pb.onclick = (e) => {
             e.stopPropagation();
             selectedVar[prod.id] = v;
@@ -732,5 +747,5 @@
     });
   }
 
-  setInterval(rebuildB2CCards, 400);
+  setInterval(rebuildB2CCards, 350);
 })();
