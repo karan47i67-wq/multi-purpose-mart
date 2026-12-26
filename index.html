@@ -1042,11 +1042,11 @@ function renderGrid() {
   grid.innerHTML = '';
 
   info.textContent = allProducts.length === 0
-    ? 'Store catalog is empty — Open Store Manager to add items.'
+    ? '⏳ Loading fresh store items...'
     : 'Showing ' + slice.length + ' of ' + filteredProducts.length + ' items (Total Store: ' + allProducts.length + ')';
 
   if (slice.length === 0) {
-    const msg = el('div', '', 'No items found matching your search.');
+    const msg = el('div', '', 'Fetching items from store...');
     msg.style.cssText = 'grid-column:1/-1;text-align:center;padding:30px;color:var(--muted)';
     grid.appendChild(msg);
     moreBtn.classList.add('hidden');
@@ -3520,6 +3520,19 @@ window.addEventListener('online', () => {
 
   document.addEventListener("change", patchDomLabels, true);
   setInterval(patchDomLabels, 600);
+})();
+</script>
+<script>
+(function fixInitialLoadingFlash() {
+  const t = setInterval(() => {
+    if (typeof allProducts !== "undefined" && Array.isArray(allProducts) && allProducts.length > 0) {
+      clearInterval(t);
+      const info = document.getElementById("catalogInfo");
+      if (info && info.textContent.includes("Loading")) {
+        info.textContent = "Showing " + Math.min(allProducts.length, typeof visibleCount !== "undefined" ? visibleCount : allProducts.length) + " of " + allProducts.length + " items";
+      }
+    }
+  }, 200);
 })();
 </script>
 </body>
