@@ -309,3 +309,137 @@
   // Expose loadAllVariants for external refresh
   window.loadAllMartVariants = loadAllVariants;
 })();
+
+// ==========================================
+// CUSTOMER ITEM TAP DETAIL & VARIANT PICKER POPUP (CLEAN WHITE UI)
+// ==========================================
+(function initCustomerItemTapModal() {
+  if (location.pathname.includes("staff")) return;
+
+  const modalHtml =
+    '<div id="martCustItemModal" class="modal-bg hidden" style="z-index:99999;" onclick="if(event.target===this)this.classList.add(\'hidden\')">' +
+      '<div class="modal" style="max-width:400px;background:#ffffff;color:#0f172a;border-radius:18px;padding:16px;text-align:left;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<span id="mcimCat" style="font-size:11px;font-weight:800;color:#15803d;background:#dcfce7;padding:3px 10px;border-radius:999px;">Category</span>' +
+          '<button type="button" class="btn btn-ghost btn-sm" style="color:#0f172a;" onclick="document.getElementById(\'martCustItemModal\').classList.add(\'hidden\')">✕</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">' +
+          '<img id="mcimImg" src="" alt="Item" style="width:84px;height:84px;object-fit:contain;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:6px;flex-shrink:0;" />' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div id="mcimName" style="font-size:16px;font-weight:800;color:#0f172a;line-height:1.25;margin-bottom:4px;">Item Name</div>' +
+            '<div id="mcimSub" style="font-size:13px;font-weight:800;color:#16a34a;">₹0</div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="mcimBody" style="max-height:220px;overflow-y:auto;border-top:1px solid #e2e8f0;padding-top:10px;"></div>' +
+        '<button type="button" class="btn btn-green w-full" style="margin-top:12px;font-weight:800;" onclick="document.getElementById(\'martCustItemModal\').classList.add(\'hidden\')">✓ Done</button>' +
+      '</div>' +
+    '</div>';
+
+  function ensureModal() {
+    if (!document.getElementById("martCustItemModal")) {
+      document.body.insertAdjacentHTML("beforeend", modalHtml);
+    }
+  }
+
+  function makeStepperRow(label, price, cartKey, itemNameForCart, productId) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:6px;";
+
+    const left = document.createElement("div");
+    const lSpan = document.createElement("span");
+    lSpan.style.cssText = "font-weight:800;font-size:13px;color:#0f172a;";
+    lSpan.textContent = label;
+    left.appendChild(lSpan);
+    if (!String(label).trim().startsWith("₹")) {
+      const pSpan = document.createElement("span");
+      pSpan.style.cssText = "font-weight:800;font-size:13px;color:#16a34a;margin-left:6px;";
+      pSpan.textContent = "· ₹" + price;
+      left.appendChild(pSpan);
+    }
+
+    const ctrl = document.createElement("div");
+    ctrl.style.cssText = "display:flex;align-items:center;gap:8px;";
+
+    const qSpan = document.createElement("span");
+    qSpan.style.cssText = "font-weight:900;font-size:14px;min-width:18px;text-align:center;color:#0f172a;";
+    qSpan.textContent = String((typeof cart !== "undefined" && cart[cartKey]) ? (cart[cartKey].qty || 0) : 0);
+
+    const bMin = document.createElement("button");
+    bMin.type = "button";
+    bMin.textContent = "−";
+    bMin.style.cssText = "width:28px;height:28px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:900;font-size:16px;cursor:pointer;";
+    bMin.onclick = () => {
+      if (typeof cart === "undefined" || !cart[cartKey]) return;
+      cart[cartKey].qty = (Number(cart[cartKey].qty) || 1) - 1;
+      if (cart[cartKey].qty <= 0) delete cart[cartKey];
+      qSpan.textContent = String(cart[cartKey] ? cart[cartKey].qty : 0);
+      if (typeof playSound === "function") playSound("tap");
+      if (typeof updateCartBar === "function") updateCartBar();
+    };
+
+    const bPlus = document.createElement("button");
+    bPlus.type = "button";
+    bPlus.textContent = "+";
+    bPlus.style.cssText = "width:28px;height:28px;border-radius:8px;border:1px solid #16a34a;background:#16a34a;color:#fff;font-weight:900;font-size:16px;cursor:pointer;";
+    bPlus.onclick = () => {
+      if (typeof cart === "undefined") return;
+      if (!cart[cartKey]) {
+        cart[cartKey] = { id: cartKey, product_id: productId, name: itemNameForCart, price: price, qty: 0 };
+      }
+      cart[cartKey].qty = (Number(cart[cartKey].qty) || 0) + 1;
+      qSpan.textContent = String(cart[cartKey].qty);
+      if (typeof playSound === "function") playSound("tap");
+      if (typeof updateCartBar === "function") updateCartBar();
+    };
+
+    ctrl.append(bMin, qSpan, bPlus);
+    row.append(left, ctrl);
+    return row;
+  }
+
+  window.openMartCustomerItemPopup = async function (prod) {
+    if (!prod) return;
+    ensureModal();
+    if (typeof window.loadAllMartVariants === "function") {
+      await window.loadAllMartVariants();
+    }
+    const vars = (window.martVariantsMap && window.martVariantsMap[String(prod.id)]) || [];
+
+    document.getElementById("mcimCat").textContent = prod.category || "Store Item";
+    document.getElementById("mcimImg").src = prod.image_url || "icon-512.png";
+    document.getElementById("mcimName").textContent = prod.name;
+    document.getElementById("mcimSub").textContent = vars.length > 0
+      ? (vars.length + " Pack / Weight Options Available")
+      : ("₹" + Math.round(Number(prod.price) || 0));
+
+    const body = document.getElementById("mcimBody");
+    body.innerHTML = "";
+
+    if (vars.length > 0) {
+      vars.forEach(v => {
+        const pr = Math.round(Number(v.price) || 0);
+        const lbl = String(v.variant_name).trim();
+        const cartLbl = lbl.startsWith("₹") ? (lbl + " Pack") : lbl;
+        const key = String(prod.id) + "_v_" + v.id;
+        body.appendChild(makeStepperRow(lbl, pr, key, prod.name + " (" + cartLbl + ")", prod.id));
+      });
+    } else {
+      const basePr = Math.round(Number(prod.price) || 0);
+      body.appendChild(makeStepperRow("Standard Pack", basePr, String(prod.id), prod.name, prod.id));
+    }
+
+    document.getElementById("martCustItemModal").classList.remove("hidden");
+  };
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("button") || e.target.closest("input") || e.target.closest("#martCustItemModal")) return;
+    const card = e.target.closest("#productGrid > div");
+    if (!card || typeof allProducts === "undefined") return;
+    const titleEl = Array.from(card.querySelectorAll("div,h3,h4,strong")).find(el =>
+      el.children.length === 0 && allProducts.some(p => String(p.name).trim() === el.textContent.trim())
+    );
+    if (!titleEl) return;
+    const prod = allProducts.find(p => String(p.name).trim() === titleEl.textContent.trim());
+    if (prod) window.openMartCustomerItemPopup(prod);
+  });
+})();
