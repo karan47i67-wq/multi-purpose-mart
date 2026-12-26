@@ -542,7 +542,7 @@
       const inp = wrap.querySelector('[data-role="rateInp"]');
       const pr = Number(inp.value || 0);
       if (pr <= 0) { if (typeof showToast === "function") showToast("Enter valid ₹ rate"); return; }
-      rateItems.push({ name: "₹" + pr, price: pr });
+      qRateItems.push({ name: "₹" + pr, price: pr });
       inp.value = "";
       render();
     };
@@ -553,7 +553,7 @@
       const wn = wInp.value.trim();
       const pr = Number(pInp.value || 0);
       if (!wn || pr <= 0) { if (typeof showToast === "function") showToast("Enter weight & rate"); return; }
-      weightItems.push({ name: wn, price: pr });
+      qWeightItems.push({ name: wn, price: pr });
       wInp.value = ""; pInp.value = "";
       render();
     };
