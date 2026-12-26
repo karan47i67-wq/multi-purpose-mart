@@ -443,3 +443,167 @@
     if (prod) window.openMartCustomerItemPopup(prod);
   });
 })();
+
+// ==========================================
+// STAFF QUICK VARIANTS BUTTON NEXT TO EVERY INVENTORY ITEM
+// ==========================================
+(function initStaffQuickVariantsButton() {
+  if (!location.pathname.includes("staff")) return;
+
+  const qModalHtml =
+    '<div id="staffQuickVarModal" class="modal-bg hidden" style="z-index:99999;" onclick="if(event.target===this)this.classList.add(\'hidden\')">' +
+      '<div class="modal" style="max-width:410px;padding:16px;text-align:left;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+          '<h3 id="sqvTitle" style="margin:0;color:var(--gold);font-size:16px;">⚖️ Quick Variants</h3>' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById(\'staffQuickVarModal\').classList.add(\'hidden\')">✕</button>' +
+        '</div>' +
+        '<div id="sqvMount"></div>' +
+        '<div style="display:flex;gap:8px;margin-top:12px;">' +
+          '<button type="button" class="btn btn-ghost" style="flex:1;" onclick="document.getElementById(\'staffQuickVarModal\').classList.add(\'hidden\')">Cancel</button>' +
+          '<button type="button" id="sqvSaveBtn" class="btn btn-green" style="flex:1.4;font-weight:800;">✓ Save Variants</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  function ensureQuickVarModal() {
+    if (!document.getElementById("staffQuickVarModal")) {
+      document.body.insertAdjacentHTML("beforeend", qModalHtml);
+    }
+  }
+
+  window.openStaffQuickVariants = async function (prod) {
+    if (!prod) return;
+    ensureQuickVarModal();
+    if (typeof window.loadAllMartVariants === "function") {
+      await window.loadAllMartVariants();
+    }
+    const existing = (window.martVariantsMap && window.martVariantsMap[String(prod.id)]) || [];
+    document.getElementById("sqvTitle").textContent = "⚖️ " + prod.name;
+
+    const mount = document.getElementById("sqvMount");
+    mount.innerHTML = "";
+
+    let mode = existing.length > 0
+      ? (existing.every(x => String(x.variant_name || "").trim().startsWith("₹")) ? "RATE" : "WEIGHT")
+      : "NONE";
+    let items = existing.map(x => ({ name: x.variant_name, price: Number(x.price) }));
+
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;";
+    wrap.innerHTML =
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px;">' +
+        '<button type="button" data-m="NONE" class="btn btn-sm" style="padding:7px 4px;font-size:11px;">No (Single)</button>' +
+        '<button type="button" data-m="RATE" class="btn btn-sm" style="padding:7px 4px;font-size:11px;">💵 Rate Only</button>' +
+        '<button type="button" data-m="WEIGHT" class="btn btn-sm" style="padding:7px 4px;font-size:11px;">⚖️ Weight + Rate</button>' +
+      '</div>' +
+      '<div data-role="list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>' +
+      '<div data-role="rateForm" style="display:none;gap:6px;">' +
+        '<input data-role="rateInp" class="input" type="number" step="0.01" placeholder="Rate ₹ (e.g. 5, 10, 20)" style="flex:1;min-width:0;" />' +
+        '<button type="button" data-role="addRateBtn" class="btn btn-gold btn-sm">+ Add</button>' +
+      '</div>' +
+      '<div data-role="weightForm" style="display:none;grid-template-columns:1fr 1fr auto;gap:6px;">' +
+        '<input data-role="wNameInp" class="input" placeholder="Weight (500g, 1kg)" style="min-width:0;" />' +
+        '<input data-role="wPriceInp" class="input" type="number" step="0.01" placeholder="Rate ₹" style="min-width:0;" />' +
+        '<button type="button" data-role="addWeightBtn" class="btn btn-gold btn-sm">+ Add</button>' +
+      '</div>';
+
+    const listEl = wrap.querySelector('[data-role="list"]');
+    const rateForm = wrap.querySelector('[data-role="rateForm"]');
+    const weightForm = wrap.querySelector('[data-role="weightForm"]');
+
+    function render() {
+      wrap.querySelectorAll("button[data-m]").forEach(b => {
+        b.className = "btn btn-sm " + (b.dataset.m === mode ? "btn-gold" : "btn-ghost");
+      });
+      rateForm.style.display = mode === "RATE" ? "flex" : "none";
+      weightForm.style.display = mode === "WEIGHT" ? "grid" : "none";
+      listEl.innerHTML = "";
+      items.forEach((it, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "btn btn-ghost btn-sm";
+        chip.style.cssText = "font-size:12px;padding:4px 10px;border-color:var(--gold);background:#fff;";
+        chip.textContent = (mode === "RATE" ? ("₹" + it.price) : (it.name + " · ₹" + it.price)) + " ✕";
+        chip.onclick = () => { items.splice(idx, 1); render(); };
+        listEl.appendChild(chip);
+      });
+    }
+
+    wrap.querySelectorAll("button[data-m]").forEach(b => {
+      b.onclick = () => { mode = b.dataset.m; if (mode === "NONE") items = []; render(); };
+    });
+
+    wrap.querySelector('[data-role="addRateBtn"]').onclick = () => {
+      const inp = wrap.querySelector('[data-role="rateInp"]');
+      const pr = Number(inp.value || 0);
+      if (pr <= 0) { if (typeof showToast === "function") showToast("Enter valid ₹ rate"); return; }
+      items.push({ name: "₹" + pr, price: pr });
+      inp.value = "";
+      render();
+    };
+
+    wrap.querySelector('[data-role="addWeightBtn"]').onclick = () => {
+      const wInp = wrap.querySelector('[data-role="wNameInp"]');
+      const pInp = wrap.querySelector('[data-role="wPriceInp"]');
+      const wn = wInp.value.trim();
+      const pr = Number(pInp.value || 0);
+      if (!wn || pr <= 0) { if (typeof showToast === "function") showToast("Enter weight & rate"); return; }
+      items.push({ name: wn, price: pr });
+      wInp.value = ""; pInp.value = "";
+      render();
+    };
+
+    render();
+    mount.appendChild(wrap);
+
+    const saveBtn = document.getElementById("sqvSaveBtn");
+    saveBtn.onclick = async () => {
+      if (typeof sb === "undefined" || !sb) return;
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
+      try {
+        const finalItems = mode === "NONE" ? [] : items;
+        await sb.from("product_variants").delete().eq("product_id", prod.id);
+        if (finalItems.length > 0) {
+          await sb.from("product_variants").insert(finalItems.map(v => ({
+            product_id: prod.id,
+            variant_name: String(v.name).trim(),
+            price: Number(v.price),
+            stock_qty: 999999
+          })));
+        }
+        if (typeof window.loadAllMartVariants === "function") await window.loadAllMartVariants();
+        document.getElementById("staffQuickVarModal").classList.add("hidden");
+        if (typeof filterInvList === "function") filterInvList();
+        if (typeof showToast === "function") showToast("✅ Variants Saved for " + prod.name + "!");
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "✓ Save Variants";
+      }
+    };
+
+    document.getElementById("staffQuickVarModal").classList.remove("hidden");
+  };
+
+  // Attach clean Quick Variants button next to Edit button on every row in #invList
+  setInterval(() => {
+    const invBox = document.getElementById("invList");
+    if (!invBox || typeof allProducts === "undefined") return;
+    invBox.querySelectorAll(".row-item").forEach(row => {
+      if (row.querySelector(".sqv-row-btn")) return;
+      const editBtn = Array.from(row.querySelectorAll("button")).find(b => b.textContent.includes("Edit"));
+      if (!editBtn) return;
+      const rowTxt = row.textContent || "";
+      const prod = allProducts.find(p => p && p.name && rowTxt.includes(String(p.name).trim()));
+      if (!prod) return;
+
+      const count = (window.martVariantsMap && window.martVariantsMap[String(prod.id)] || []).length;
+      const qb = document.createElement("button");
+      qb.type = "button";
+      qb.className = "btn btn-ghost btn-sm sqv-row-btn";
+      qb.style.cssText = "border-color:var(--gold);color:var(--gold);font-size:11px;padding:4px 8px;white-space:nowrap;";
+      qb.textContent = count > 0 ? ("⚖️ Variants (" + count + ")") : "⚖️ + Variants";
+      qb.onclick = (e) => { e.stopPropagation(); window.openStaffQuickVariants(prod); };
+      editBtn.parentElement.insertBefore(qb, editBtn);
+    });
+  }, 500);
+})();
