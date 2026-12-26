@@ -33,8 +33,11 @@
     let mode = (initialList && initialList.length > 0)
       ? (initialList.every(x => String(x.variant_name || "").trim().startsWith("₹")) ? "RATE" : "WEIGHT")
       : "NONE";
-    let items = Array.isArray(initialList)
-      ? initialList.map(x => ({ name: x.variant_name, price: Number(x.price) }))
+    let rateItems = Array.isArray(initialList)
+      ? initialList.filter(x => String(x.variant_name || "").trim().startsWith("₹")).map(x => ({ name: x.variant_name, price: Number(x.price) }))
+      : [];
+    let weightItems = Array.isArray(initialList)
+      ? initialList.filter(x => !String(x.variant_name || "").trim().startsWith("₹")).map(x => ({ name: x.variant_name, price: Number(x.price) }))
       : [];
 
     box.innerHTML = `
@@ -70,25 +73,26 @@
       rateForm.style.display = mode === "RATE" ? "flex" : "none";
       weightForm.style.display = mode === "WEIGHT" ? "grid" : "none";
       listEl.innerHTML = "";
-      items.forEach((it, idx) => {
+      const activeList = mode === "RATE" ? rateItems : (mode === "WEIGHT" ? weightItems : []);
+      activeList.forEach((it, idx) => {
         const pill = document.createElement("span");
         pill.className = "btn btn-ghost btn-sm";
-        pill.style.cssText = "font-size:12px;padding:4px 10px;border-color:var(--gold, #16a34a);background:#fff;";
+        pill.style.cssText = "font-size:12px;padding:4px 10px;border-color:var(--gold);background:#fff;";
         pill.textContent = (mode === "RATE" ? ("₹" + it.price) : (it.name + " · ₹" + it.price)) + " ✕";
-        pill.onclick = () => { items.splice(idx, 1); syncUI(); };
+        pill.onclick = () => { activeList.splice(idx, 1); syncUI(); };
         listEl.appendChild(pill);
       });
     }
 
     box.querySelectorAll("button[data-m]").forEach(b => {
-      b.onclick = () => { mode = b.dataset.m; if (mode === "NONE") items = []; syncUI(); };
+      b.onclick = () => { mode = b.dataset.m; syncUI(); };
     });
 
     box.querySelector('[data-role="addRateBtn"]').onclick = () => {
       const inp = box.querySelector('[data-role="rateInp"]');
       const pr = Math.round(Number(inp.value || 0));
       if (pr <= 0) { if (typeof showToast === "function") showToast("Enter valid ₹ rate"); return; }
-      items.push({ name: "₹" + pr, price: pr });
+      rateItems.push({ name: "₹" + pr, price: pr });
       inp.value = "";
       syncUI();
     };
@@ -99,13 +103,13 @@
       const wn = wInp.value.trim();
       const pr = Math.round(Number(pInp.value || 0));
       if (!wn || pr <= 0) { if (typeof showToast === "function") showToast("Enter weight & rate"); return; }
-      items.push({ name: wn, price: pr });
+      weightItems.push({ name: wn, price: pr });
       wInp.value = ""; pInp.value = "";
       syncUI();
     };
 
-    box.getVariants = () => (mode === "NONE" ? [] : items);
-    box.resetVariants = () => { mode = "NONE"; items = []; syncUI(); };
+    box.getVariants = () => (mode === "RATE" ? rateItems : (mode === "WEIGHT" ? weightItems : []));
+    box.resetVariants = () => { mode = "NONE"; rateItems = []; weightItems = []; syncUI(); };
     syncUI();
     return box;
   }
@@ -486,7 +490,8 @@
     let mode = existing.length > 0
       ? (existing.every(x => String(x.variant_name || "").trim().startsWith("₹")) ? "RATE" : "WEIGHT")
       : "NONE";
-    let items = existing.map(x => ({ name: x.variant_name, price: Number(x.price) }));
+    let qRateItems = existing.filter(x => String(x.variant_name || "").trim().startsWith("₹")).map(x => ({ name: x.variant_name, price: Number(x.price) }));
+    let qWeightItems = existing.filter(x => !String(x.variant_name || "").trim().startsWith("₹")).map(x => ({ name: x.variant_name, price: Number(x.price) }));
 
     const wrap = document.createElement("div");
     wrap.style.cssText = "background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;";
@@ -518,25 +523,26 @@
       rateForm.style.display = mode === "RATE" ? "flex" : "none";
       weightForm.style.display = mode === "WEIGHT" ? "grid" : "none";
       listEl.innerHTML = "";
-      items.forEach((it, idx) => {
+      const qActive = mode === "RATE" ? qRateItems : (mode === "WEIGHT" ? qWeightItems : []);
+      qActive.forEach((it, idx) => {
         const chip = document.createElement("span");
         chip.className = "btn btn-ghost btn-sm";
         chip.style.cssText = "font-size:12px;padding:4px 10px;border-color:var(--gold);background:#fff;";
         chip.textContent = (mode === "RATE" ? ("₹" + it.price) : (it.name + " · ₹" + it.price)) + " ✕";
-        chip.onclick = () => { items.splice(idx, 1); render(); };
+        chip.onclick = () => { qActive.splice(idx, 1); render(); };
         listEl.appendChild(chip);
       });
     }
 
     wrap.querySelectorAll("button[data-m]").forEach(b => {
-      b.onclick = () => { mode = b.dataset.m; if (mode === "NONE") items = []; render(); };
+      b.onclick = () => { mode = b.dataset.m; render(); };
     });
 
     wrap.querySelector('[data-role="addRateBtn"]').onclick = () => {
       const inp = wrap.querySelector('[data-role="rateInp"]');
       const pr = Number(inp.value || 0);
       if (pr <= 0) { if (typeof showToast === "function") showToast("Enter valid ₹ rate"); return; }
-      items.push({ name: "₹" + pr, price: pr });
+      rateItems.push({ name: "₹" + pr, price: pr });
       inp.value = "";
       render();
     };
@@ -547,7 +553,7 @@
       const wn = wInp.value.trim();
       const pr = Number(pInp.value || 0);
       if (!wn || pr <= 0) { if (typeof showToast === "function") showToast("Enter weight & rate"); return; }
-      items.push({ name: wn, price: pr });
+      weightItems.push({ name: wn, price: pr });
       wInp.value = ""; pInp.value = "";
       render();
     };
@@ -561,7 +567,7 @@
       saveBtn.disabled = true;
       saveBtn.textContent = "Saving...";
       try {
-        const finalItems = mode === "NONE" ? [] : items;
+        const finalItems = mode === "RATE" ? qRateItems : (mode === "WEIGHT" ? qWeightItems : []);
         await sb.from("product_variants").delete().eq("product_id", prod.id);
         if (finalItems.length > 0) {
           await sb.from("product_variants").insert(finalItems.map(v => ({
