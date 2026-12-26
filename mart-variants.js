@@ -607,3 +607,130 @@
     });
   }, 500);
 })();
+
+// ==========================================
+// EXACT B2C HORIZONTAL CARD + VISIBLE VARIANT PILLS RENDERER
+// ==========================================
+(function initExactB2CCardRenderer() {
+  if (location.pathname.includes("staff")) return;
+
+  const css = document.createElement("style");
+  css.textContent =
+    "#productGrid{display:flex!important;flex-direction:column!important;gap:10px!important;padding:8px 0 95px!important}" +
+    ".b2c-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:12px;box-shadow:0 2px 8px rgba(15,23,42,0.04)}" +
+    ".b2c-top{display:flex;gap:12px;align-items:center}" +
+    ".b2c-left{width:84px;flex-shrink:0;text-align:center}" +
+    ".b2c-left img{width:84px;height:88px;object-fit:contain;background:#f8fafc;border:1px solid #eef2f6;border-radius:12px;padding:5px;display:block}" +
+    ".b2c-cat{display:inline-block;margin-top:4px;font-size:9px;font-weight:800;color:#4f46e5;background:#eef2ff;padding:2px 6px;border-radius:6px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    ".b2c-right{flex:1;min-width:0;text-align:left}" +
+    ".b2c-name{font-size:15px;font-weight:800;color:#0f172a;line-height:1.25;margin-bottom:4px}" +
+    ".b2c-rate-lbl{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase}" +
+    ".b2c-rate{font-size:17px;font-weight:900;color:#16a34a;margin-bottom:6px}" +
+    ".b2c-add{width:100%;padding:8px 12px;border-radius:10px;border:1.5px solid #2563eb;background:#eff6ff;color:#1d4ed8;font-size:13px;font-weight:800;cursor:pointer}" +
+    ".b2c-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed #e2e8f0}" +
+    ".b2c-pill{padding:5px 13px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;font-weight:800;cursor:pointer}" +
+    ".b2c-pill.active{border-color:#2563eb;background:#eff6ff;color:#1d4ed8}";
+  document.head.appendChild(css);
+
+  const selectedVar = {};
+
+  function rebuildB2CCards() {
+    if (typeof allProducts === "undefined" || !Array.isArray(allProducts)) return;
+    const grid = document.getElementById("productGrid");
+    if (!grid) return;
+
+    Array.from(grid.children).forEach(card => {
+      const rawTxt = card.textContent || "";
+      const prod = allProducts.find(p => p && p.name && rawTxt.includes(String(p.name).trim()));
+      if (!prod) return;
+
+      const vars = (window.martVariantsMap && window.martVariantsMap[String(prod.id)]) || [];
+      const sig = prod.id + "_" + prod.price + "_" + vars.map(v => v.id + ":" + v.variant_name + ":" + v.price).join("|");
+      if (card.dataset.b2cSig === sig) return;
+
+      card.dataset.b2cSig = sig;
+      card.className = "b2c-card";
+      card.innerHTML = "";
+
+      let activeV = vars.length > 0 ? (vars.find(x => selectedVar[prod.id] && x.id === selectedVar[prod.id].id) || vars[0]) : null;
+      if (activeV) selectedVar[prod.id] = activeV;
+
+      const top = document.createElement("div");
+      top.className = "b2c-top";
+
+      const left = document.createElement("div");
+      left.className = "b2c-left";
+      const img = document.createElement("img");
+      img.src = prod.image_url || "icon-512.png";
+      img.alt = prod.name;
+      const cat = document.createElement("div");
+      cat.className = "b2c-cat";
+      cat.textContent = prod.category || "Store";
+      left.append(img, cat);
+
+      const right = document.createElement("div");
+      right.className = "b2c-right";
+      const nm = document.createElement("div");
+      nm.className = "b2c-name";
+      nm.textContent = prod.name;
+
+      const rLbl = document.createElement("div");
+      rLbl.className = "b2c-rate-lbl";
+      rLbl.textContent = "Rate";
+
+      const rVal = document.createElement("div");
+      rVal.className = "b2c-rate";
+      rVal.textContent = "₹" + Math.round(Number(activeV ? activeV.price : prod.price) || 0);
+
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "b2c-add";
+      addBtn.textContent = "Add to Cart";
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (typeof cart === "undefined") return;
+        const curV = selectedVar[prod.id] || null;
+        if (curV) {
+          const k = String(prod.id) + "_v_" + curV.id;
+          const lbl = String(curV.variant_name).startsWith("₹") ? (curV.variant_name + " Pack") : curV.variant_name;
+          if (!cart[k]) cart[k] = { id: k, product_id: prod.id, name: prod.name + " (" + lbl + ")", price: Math.round(Number(curV.price) || 0), qty: 0 };
+          cart[k].qty += 1;
+          if (typeof showToast === "function") showToast("Added " + prod.name + " (" + lbl + ")");
+        } else {
+          const k = String(prod.id);
+          if (!cart[k]) cart[k] = { id: k, product_id: prod.id, name: prod.name, price: Math.round(Number(prod.price) || 0), qty: 0 };
+          cart[k].qty += 1;
+          if (typeof showToast === "function") showToast("Added " + prod.name);
+        }
+        if (typeof playSound === "function") playSound("tap");
+        if (typeof updateCartBar === "function") updateCartBar();
+      };
+
+      right.append(nm, rLbl, rVal, addBtn);
+      top.append(left, right);
+      card.appendChild(top);
+
+      if (vars.length > 0) {
+        const pillRow = document.createElement("div");
+        pillRow.className = "b2c-pills";
+        vars.forEach(v => {
+          const pb = document.createElement("button");
+          pb.type = "button";
+          pb.className = "b2c-pill" + (activeV && v.id === activeV.id ? " active" : "");
+          pb.textContent = v.variant_name;
+          pb.onclick = (e) => {
+            e.stopPropagation();
+            selectedVar[prod.id] = v;
+            pillRow.querySelectorAll(".b2c-pill").forEach(x => x.classList.remove("active"));
+            pb.classList.add("active");
+            rVal.textContent = "₹" + Math.round(Number(v.price) || 0);
+          };
+          pillRow.appendChild(pb);
+        });
+        card.appendChild(pillRow);
+      }
+    });
+  }
+
+  setInterval(rebuildB2CCards, 400);
+})();
