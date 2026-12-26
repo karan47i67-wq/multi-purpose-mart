@@ -3469,7 +3469,9 @@ window.addEventListener('online', () => {
   function patchDomLabels() {
     // 1. Checkout payment selector label when Store Pickup is chosen
     const oType = document.getElementById("martOrderType");
-    const paySel = document.getElementById("custPayMode") || document.getElementById("martPayMode");
+    const paySel = document.querySelector("#checkoutForm select") || document.getElementById("custPayMode");
+    const modalH3 = document.querySelector("#checkoutModal h3");
+    if (oType && modalH3) modalH3.textContent = oType.value === "PICKUP" ? "🏪 Store Pickup Order" : "🛒 Home Delivery Order";
     if (oType && paySel) {
       const isPickup = oType.value === "PICKUP";
       Array.from(paySel.options).forEach(opt => {
