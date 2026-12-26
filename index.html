@@ -196,6 +196,11 @@
   }
 </style>
 <link rel="stylesheet" href="mart-anim.css" />
+<style id="martHideCustSoundBtn">
+  #soundToggleBtn, #muteBtn, button[onclick*="toggleSound"], button[onclick*="Sound"] {
+    display: none !important;
+  }
+</style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -3534,6 +3539,20 @@ window.addEventListener('online', () => {
       }
     }
   }, 200);
+})();
+</script>
+<script>
+(function hideCustSoundBtn() {
+  function clean() {
+    document.querySelectorAll("button").forEach(b => {
+      const t = (b.textContent || "").trim();
+      if (t === "🔊 Sound" || t === "🔇 Muted" || t.includes("Sound On") || t.includes("Sound Off")) {
+        b.style.display = "none";
+      }
+    });
+  }
+  clean();
+  setInterval(clean, 800);
 })();
 </script>
 </body>
