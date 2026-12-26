@@ -657,15 +657,18 @@
       if (!prod) return;
 
       const vars = (window.martVariantsMap && window.martVariantsMap[String(prod.id)]) || [];
-      const sig = prod.id + "_" + prod.price + "_" + vars.map(v => v.id + ":" + v.variant_name + ":" + v.price).join("|");
+      const getActiveKey = (vObj) => vObj ? (String(prod.id) + "_v_" + vObj.id) : String(prod.id);
+      let activeV = vars.length > 0 ? (vars.find(x => selectedVar[prod.id] && x.id === selectedVar[prod.id].id) || vars[0]) : null;
+      if (activeV) selectedVar[prod.id] = activeV;
+
+      const curKey = getActiveKey(activeV);
+      const curQty = (typeof cart !== "undefined" && cart[curKey]) ? (Number(cart[curKey].qty) || 0) : 0;
+      const sig = prod.id + "_" + prod.price + "_q" + curQty + "_" + (activeV ? activeV.id : "base") + "_" + vars.map(v => v.id + ":" + v.variant_name + ":" + v.price).join("|");
       if (card.dataset.b2cSig === sig) return;
 
       card.dataset.b2cSig = sig;
       card.className = "b2c-card";
       card.innerHTML = "";
-
-      let activeV = vars.length > 0 ? (vars.find(x => selectedVar[prod.id] && x.id === selectedVar[prod.id].id) || vars[0]) : null;
-      if (activeV) selectedVar[prod.id] = activeV;
 
       const top = document.createElement("div");
       top.className = "b2c-top";
@@ -696,32 +699,82 @@
       rVal.textContent = "₹" + Math.round(Number(activeV ? activeV.price : prod.price) || 0);
       rRow.append(rLbl, rVal);
 
-      const addBtn = document.createElement("button");
-      addBtn.type = "button";
-      addBtn.className = "b2c-add";
-      addBtn.textContent = "Add to Cart";
-      addBtn.onclick = (e) => {
-        e.stopPropagation();
-        if (typeof cart === "undefined") return;
-        const curV = selectedVar[prod.id] || null;
-        if (curV) {
-          const cleanName = formatCleanPillLabel(curV);
-          const k = String(prod.id) + "_v_" + curV.id;
-          const lbl = cleanName.startsWith("₹") ? (cleanName + " Pack") : cleanName;
-          if (!cart[k]) cart[k] = { id: k, product_id: prod.id, name: prod.name + " (" + lbl + ")", price: Math.round(Number(curV.price) || 0), qty: 0 };
-          cart[k].qty += 1;
-          if (typeof showToast === "function") showToast("Added " + prod.name + " (" + lbl + ")");
-        } else {
-          const k = String(prod.id);
-          if (!cart[k]) cart[k] = { id: k, product_id: prod.id, name: prod.name, price: Math.round(Number(prod.price) || 0), qty: 0 };
-          cart[k].qty += 1;
-          if (typeof showToast === "function") showToast("Added " + prod.name);
-        }
-        if (typeof playSound === "function") playSound("tap");
-        if (typeof updateCartBar === "function") updateCartBar();
-      };
+      const actionArea = document.createElement("div");
+      actionArea.style.width = "100%";
 
-      right.append(nm, rRow, addBtn);
+      function renderActionControl() {
+        actionArea.innerHTML = "";
+        const vNow = selectedVar[prod.id] || null;
+        const kNow = getActiveKey(vNow);
+        const qNow = (typeof cart !== "undefined" && cart[kNow]) ? (Number(cart[kNow].qty) || 0) : 0;
+
+        if (qNow > 0) {
+          const step = document.createElement("div");
+          step.style.cssText = "display:flex;align-items:center;justify-content:space-between;width:100%;background:#16a34a;color:#fff;border-radius:10px;padding:4px 8px;box-sizing:border-box;font-weight:900;";
+
+          const bMin = document.createElement("button");
+          bMin.type = "button";
+          bMin.textContent = "−";
+          bMin.style.cssText = "width:34px;height:30px;border:none;background:rgba(255,255,255,0.2);color:#fff;border-radius:8px;font-size:18px;font-weight:900;cursor:pointer;padding:0;margin:0;";
+          bMin.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof cart === "undefined" || !cart[kNow]) return;
+            cart[kNow].qty = qNow - 1;
+            if (cart[kNow].qty <= 0) delete cart[kNow];
+            if (typeof martPlaySound === "function") martPlaySound("tap");
+            if (typeof updateCartBar === "function") updateCartBar();
+            card.dataset.b2cSig = "";
+            rebuildB2CCards();
+          };
+
+          const qLbl = document.createElement("span");
+          qLbl.style.cssText = "font-size:15px;font-weight:900;";
+          qLbl.textContent = qNow + " Added";
+
+          const bPlus = document.createElement("button");
+          bPlus.type = "button";
+          bPlus.textContent = "+";
+          bPlus.style.cssText = "width:34px;height:30px;border:none;background:rgba(255,255,255,0.2);color:#fff;border-radius:8px;font-size:18px;font-weight:900;cursor:pointer;padding:0;margin:0;";
+          bPlus.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof cart === "undefined" || !cart[kNow]) return;
+            cart[kNow].qty = qNow + 1;
+            if (typeof martPlaySound === "function") martPlaySound("tap");
+            if (typeof updateCartBar === "function") updateCartBar();
+            card.dataset.b2cSig = "";
+            rebuildB2CCards();
+          };
+
+          step.append(bMin, qLbl, bPlus);
+          actionArea.appendChild(step);
+        } else {
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "b2c-add";
+          addBtn.textContent = "Add to Cart";
+          addBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof cart === "undefined") return;
+            if (vNow) {
+              const cleanName = formatCleanPillLabel(vNow);
+              const lbl = cleanName.startsWith("₹") ? (cleanName + " Pack") : cleanName;
+              cart[kNow] = { id: kNow, product_id: prod.id, name: prod.name + " (" + lbl + ")", price: Math.round(Number(vNow.price) || 0), qty: 1 };
+              if (typeof showToast === "function") showToast("Added " + prod.name + " (" + lbl + ")");
+            } else {
+              cart[kNow] = { id: kNow, product_id: prod.id, name: prod.name, price: Math.round(Number(prod.price) || 0), qty: 1 };
+              if (typeof showToast === "function") showToast("Added " + prod.name);
+            }
+            if (typeof martPlaySound === "function") martPlaySound("tap");
+            if (typeof updateCartBar === "function") updateCartBar();
+            card.dataset.b2cSig = "";
+            rebuildB2CCards();
+          };
+          actionArea.appendChild(addBtn);
+        }
+      }
+
+      renderActionControl();
+      right.append(nm, rRow, actionArea);
       top.append(left, right);
       card.appendChild(top);
 
@@ -729,16 +782,19 @@
         const pillRow = document.createElement("div");
         pillRow.className = "b2c-pills";
         vars.forEach(v => {
+          const vKey = getActiveKey(v);
+          const vQty = (typeof cart !== "undefined" && cart[vKey]) ? (Number(cart[vKey].qty) || 0) : 0;
           const pb = document.createElement("button");
           pb.type = "button";
           pb.className = "b2c-pill" + (activeV && v.id === activeV.id ? " active" : "");
-          pb.textContent = formatCleanPillLabel(v);
+          pb.textContent = formatCleanPillLabel(v) + (vQty > 0 ? (" (" + vQty + ")") : "");
           pb.onclick = (e) => {
             e.stopPropagation();
             selectedVar[prod.id] = v;
             pillRow.querySelectorAll(".b2c-pill").forEach(x => x.classList.remove("active"));
             pb.classList.add("active");
             rVal.textContent = "₹" + Math.round(Number(v.price) || 0);
+            renderActionControl();
           };
           pillRow.appendChild(pb);
         });
