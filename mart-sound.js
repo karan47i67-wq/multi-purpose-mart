@@ -1,6 +1,7 @@
-(function initAlwaysOn247SoundSystem() {
+(function initCleanGenuineSoundSystem() {
   const isStaff = location.pathname.includes("staff");
   let ctx = null;
+  let lastTapTime = 0;
 
   function getAudioCtx() {
     if (!ctx) {
@@ -13,14 +14,9 @@
     return ctx;
   }
 
-  // Unlock audio immediately on first touch/click anywhere and keep it awake 24/7
-  ["touchstart", "pointerdown", "click", "keydown"].forEach(evt => {
+  ["touchstart", "click", "keydown"].forEach(evt => {
     document.addEventListener(evt, () => { getAudioCtx(); }, { passive: true });
   });
-
-  setInterval(() => {
-    if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
-  }, 3000);
 
   function playTone(freq, duration, type, vol, delay) {
     try {
@@ -31,7 +27,7 @@
       const gain = c.createGain();
       osc.type = type || "sine";
       osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(vol || 0.25, now);
+      gain.gain.setValueAtTime(vol || 0.22, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
       gain.connect(c.destination);
@@ -41,31 +37,32 @@
   }
 
   window.martPlaySound = function (kind) {
+    const now = Date.now();
+    if (kind === "tap" && now - lastTapTime < 140) return;
+    if (kind === "tap") lastTapTime = now;
+
     if (kind === "new_order") {
-      // Loud 3-tone store bell chime for Staff when a new order arrives
       playTone(880, 0.25, "triangle", 0.55, 0);
       playTone(1174.66, 0.25, "triangle", 0.55, 0.22);
       playTone(1567.98, 0.45, "triangle", 0.6, 0.44);
     } else if (kind === "success") {
-      // Pleasant confirmation chime for Customer & Staff saves
-      playTone(587.33, 0.16, "sine", 0.35, 0);
-      playTone(880, 0.3, "sine", 0.4, 0.14);
+      lastTapTime = now;
+      playTone(587.33, 0.15, "sine", 0.32, 0);
+      playTone(880, 0.28, "sine", 0.36, 0.13);
     } else {
-      // Crisp tap sound on every button, pill, +/-, and navigation tap
-      playTone(680, 0.055, "sine", 0.22, 0);
+      playTone(660, 0.05, "sine", 0.2, 0);
     }
   };
 
-  // Override any legacy playSound so every call uses 24/7 sound engine
   window.playSound = function (type) {
     if (type === "order" || type === "alert" || type === "ring") window.martPlaySound("new_order");
     else if (type === "success" || type === "done") window.martPlaySound("success");
     else window.martPlaySound("tap");
   };
 
-  // Play tap sound on EVERY button, pill, tab, or interactive click across both apps
-  document.addEventListener("pointerdown", (e) => {
-    const target = e.target && e.target.closest("button, a, select, input[type='checkbox'], input[type='radio'], [role='button'], .b2c-card, .b2c-pill, .cat-pill");
+  // Use 'click' (NOT pointerdown) so scrolling NEVER triggers any sound, and cooldown prevents double sound
+  document.addEventListener("click", (e) => {
+    const target = e.target && e.target.closest("button, select, .b2c-pill, .cat-pill, [role='button']");
     if (!target) return;
     const txt = (target.textContent || "").toLowerCase();
     if (txt.includes("place order") || txt.includes("final done") || txt.includes("save") || txt.includes("verify")) {
@@ -75,7 +72,6 @@
     }
   }, true);
 
-  // Staff 24/7 Live New Order Bell Monitor (rings automatically whenever order count increases)
   if (isStaff) {
     let knownOrderIds = null;
     setInterval(async () => {
