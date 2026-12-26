@@ -721,8 +721,7 @@
             if (typeof cart === "undefined" || !cart[kNow]) return;
             cart[kNow].qty = qNow - 1;
             if (cart[kNow].qty <= 0) delete cart[kNow];
-            if (typeof martPlaySound === "function") martPlaySound("tap");
-            if (typeof updateCartBar === "function") updateCartBar();
+                        if (typeof updateCartBar === "function") updateCartBar();
             card.dataset.b2cSig = "";
             rebuildB2CCards();
           };
@@ -739,8 +738,7 @@
             e.stopPropagation();
             if (typeof cart === "undefined" || !cart[kNow]) return;
             cart[kNow].qty = qNow + 1;
-            if (typeof martPlaySound === "function") martPlaySound("tap");
-            if (typeof updateCartBar === "function") updateCartBar();
+                        if (typeof updateCartBar === "function") updateCartBar();
             card.dataset.b2cSig = "";
             rebuildB2CCards();
           };
@@ -764,8 +762,7 @@
               cart[kNow] = { id: kNow, product_id: prod.id, name: prod.name, price: Math.round(Number(prod.price) || 0), qty: 1 };
               if (typeof showToast === "function") showToast("Added " + prod.name);
             }
-            if (typeof martPlaySound === "function") martPlaySound("tap");
-            if (typeof updateCartBar === "function") updateCartBar();
+                        if (typeof updateCartBar === "function") updateCartBar();
             card.dataset.b2cSig = "";
             rebuildB2CCards();
           };
