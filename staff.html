@@ -370,6 +370,9 @@ window.makePureOfflineQR = function(text, size) {
     }
   }
 </style>
+<style id="martHideStaffSoundBtnOnly">
+  button[onclick*="Sound"], button[onclick*="sound"], #soundBtn { display: none !important; }
+</style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -4234,6 +4237,18 @@ window.saveEditedOrder = async function() {
       }, 80);
     }
   }, true);
+})();
+</script>
+<script>
+(function hideStaffSoundToggleBtn() {
+  function hide() {
+    document.querySelectorAll("button").forEach(b => {
+      const t = (b.textContent || "").trim();
+      if (t === "🔊 Sound" || t === "🔇 Muted" || t.includes("Sound")) b.style.display = "none";
+    });
+  }
+  hide();
+  setInterval(hide, 800);
 })();
 </script>
 </body>
