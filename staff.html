@@ -290,11 +290,16 @@ window.makePureOfflineQR = function(text, size) {
 </style>
 <link rel="stylesheet" href="mart-anim.css" />
 <style id="martStaffScrollFix">
-  html, body, #managerView {
+  html {
     height: auto !important;
-    min-height: 100vh !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch !important;
+    overflow-y: scroll !important;
+    touch-action: auto !important;
+  }
+  body, #managerView, #tab-pos, #mgrTabPos {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    touch-action: auto !important;
   }
 </style>
 <style id="martStaffMobileFixCss">
