@@ -806,5 +806,13 @@
     });
   }
 
+  
+  if (typeof window.renderGrid === "function") {
+    const _origRG = window.renderGrid;
+    window.renderGrid = function () {
+      _origRG.apply(this, arguments);
+      rebuildB2CCards();
+    };
+  }
   setInterval(rebuildB2CCards, 350);
 })();
