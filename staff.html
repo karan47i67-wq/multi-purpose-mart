@@ -3242,7 +3242,7 @@ function openEditProductModal(p) {
   document.getElementById('epPrice').value = p.price || 0;
   document.getElementById('epFile').value = '';
   renderEditProdPreview();
-  m.classList.remove('hidden');
+  m.dataset.editId=String(p.id);m.classList.remove('hidden');
 }
 
 function closeEditProductModal() {
@@ -3273,11 +3273,7 @@ async function handleEditProdFile(inp) {
   }
 }
 
-async function saveEditedProduct() {
-  if (!editingProdRef || !targetId) return;
-  const targetProd = editingProdRef;
-  const targetId = targetProd.id;
-  editingProdRef = null;
+async function saveEditedProduct(){const m=document.getElementById('martEditProdModal');const rawId=(editingProdRef&&editingProdRef.id)||(m&&m.dataset.editId);if(!rawId){showToast('⚠️ Reopen Edit');return;}const targetProd=editingProdRef||(typeof allProducts!=='undefined'?allProducts.find(x=>String(x.id)===String(rawId)):null)||{id:rawId};const targetId=targetProd.id;
   const newName = (document.getElementById('epName').value || '').trim();
   const newPrice = Math.round(Number(document.getElementById('epPrice').value || 0));
   const newCat = document.getElementById('epCat').value || targetProd.category;
