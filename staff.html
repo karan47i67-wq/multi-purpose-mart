@@ -3274,10 +3274,13 @@ async function handleEditProdFile(inp) {
 }
 
 async function saveEditedProduct() {
-  if (!editingProdRef) return;
+  if (!editingProdRef || !targetId) return;
+  const targetProd = editingProdRef;
+  const targetId = targetProd.id;
+  editingProdRef = null;
   const newName = (document.getElementById('epName').value || '').trim();
   const newPrice = Math.round(Number(document.getElementById('epPrice').value || 0));
-  const newCat = document.getElementById('epCat').value || editingProdRef.category;
+  const newCat = document.getElementById('epCat').value || targetProd.category;
   if (newName.length < 2 || newPrice < 0) {
     showToast('⚠️ Please enter valid item name and price');
     return;
@@ -3293,17 +3296,17 @@ async function saveEditedProduct() {
   };
 
   try {
-    const res = await fetch(SB_URL + '/rest/v1/products?id=eq.' + encodeURIComponent(String(editingProdRef.id)), {
+    const res = await fetch(SB_URL + '/rest/v1/products?id=eq.' + encodeURIComponent(String(targetId)), {
       method: 'PATCH',
       headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (!res.ok) { const errTxt = await res.text(); throw new Error(errTxt || 'Update failed'); }
 
-    editingProdRef.name = newName;
-    editingProdRef.price = newPrice;
-    editingProdRef.category = newCat;
-    editingProdRef.image_url = editingProdImgData || '';
+    targetProd.name = newName;
+    targetProd.price = newPrice;
+    targetProd.category = newCat;
+    targetProd.image_url = editingProdImgData || '';
 
     if (editingProdImgData) {
       await fetch(SB_URL + '/rest/v1/store_settings?on_conflict=id', {
@@ -3316,7 +3319,7 @@ async function saveEditedProduct() {
 
     closeEditProductModal();
     filterInvList();
-    const pVars = (window.martVariantsMap && window.martVariantsMap[String(editingProdRef.id)]) || [];
+    const pVars = (window.martVariantsMap && window.martVariantsMap[String(targetId)]) || [];
     const dispRate = (newPrice === 0 && pVars.length > 0) ? (pVars.length > 1 ? (pVars.length + " Variants") : ("₹" + Math.round(Number(pVars[0].price) || 0))) : ("₹" + newPrice);
     showPhotoConfirmPopup(
       '✅ Item Updated & Live!',
