@@ -917,7 +917,7 @@ renderActiveBanner();
 function renderCategories() {
   const bar = document.getElementById('catBar');
   bar.innerHTML = '';
-  CATS.forEach((c) => {
+  const allC = new Set(CATS); if(typeof dynamicCategories!=='undefined'&&Array.isArray(dynamicCategories))dynamicCategories.forEach(x=>{const n=typeof x==='string'?x:(x.name||x.title);if(n)allC.add(n.trim());}); if(typeof allProducts!=='undefined'&&Array.isArray(allProducts))allProducts.forEach(x=>{if(x&&x.category)allC.add(String(x.category).trim());}); const listC=['All Store',...Array.from(allC).filter(x=>x&&x!=='All Store').sort()]; listC.forEach((c) => {
     const b = el('button', 'cat-pill' + (c === activeCategory ? ' active' : ''), c);
     b.type = 'button';
     b.onclick = () => {
