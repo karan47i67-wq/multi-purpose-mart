@@ -3214,7 +3214,7 @@ function openEditProductModal(p) {
     allProducts.forEach((item) => { if (item && item.category && item.category !== 'All Store') mergedCats.add(String(item.category).trim()); });
   }
   if (p && p.category && p.category !== 'All Store') mergedCats.add(String(p.category).trim());
-  Array.from(mergedCats).forEach((c) => {
+  Array.from(mergedCats).sort().forEach((c) => {
     const opt = document.createElement('option');
     opt.value = c;
     opt.textContent = c;
@@ -3242,7 +3242,7 @@ function openEditProductModal(p) {
   document.getElementById('epPrice').value = p.price || 0;
   document.getElementById('epFile').value = '';
   renderEditProdPreview();
-  m.dataset.editId=String(p.id);m.classList.remove('hidden');
+  m.dataset.editId=String(p.id);m.dataset.editId=String(p.id);m.classList.remove('hidden');
 }
 
 function closeEditProductModal() {
