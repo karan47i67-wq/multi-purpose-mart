@@ -3316,9 +3316,11 @@ async function saveEditedProduct() {
 
     closeEditProductModal();
     filterInvList();
+    const pVars = (window.martVariantsMap && window.martVariantsMap[String(editingProdRef.id)]) || [];
+    const dispRate = (newPrice === 0 && pVars.length > 0) ? (pVars.length > 1 ? (pVars.length + " Variants") : ("₹" + Math.round(Number(pVars[0].price) || 0))) : ("₹" + newPrice);
     showPhotoConfirmPopup(
       '✅ Item Updated & Live!',
-      '"' + newName + '" (₹' + newPrice + ')' + (editingProdImgData ? ' along with its photo is now live on the Customer Store Page!' : ' has been updated on the Customer Store Page!')
+      '"' + newName + '" (' + dispRate + ')' + (editingProdImgData ? ' along with its photo is now live on the Customer Store Page!' : ' has been updated on the Customer Store Page!')
     );
   } catch (e) {
     showToast('⚠️ Error saving item: ' + (e.message || 'Try again'));
