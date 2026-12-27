@@ -3206,13 +3206,38 @@ function openEditProductModal(p) {
   }
   const catSel = document.getElementById('epCat');
   catSel.innerHTML = '';
-  CATS.filter((c) => c !== 'All Store').forEach((c) => {
+  const mergedCats = new Set(CATS.filter((c) => c && c !== 'All Store'));
+  if (typeof dynamicCategories !== 'undefined' && Array.isArray(dynamicCategories)) {
+    dynamicCategories.forEach((c) => { const n = typeof c === 'string' ? c : (c.name || c.title); if (n && n !== 'All Store') mergedCats.add(n.trim()); });
+  }
+  if (typeof allProducts !== 'undefined' && Array.isArray(allProducts)) {
+    allProducts.forEach((item) => { if (item && item.category && item.category !== 'All Store') mergedCats.add(String(item.category).trim()); });
+  }
+  if (p && p.category && p.category !== 'All Store') mergedCats.add(String(p.category).trim());
+  Array.from(mergedCats).forEach((c) => {
     const opt = document.createElement('option');
     opt.value = c;
     opt.textContent = c;
-    if (c === p.category) opt.selected = true;
+    if (String(c).trim() === String(p.category || '').trim()) opt.selected = true;
     catSel.appendChild(opt);
   });
+  if (typeof sb !== 'undefined' && sb) {
+    sb.from('categories').select('name').order('sort_order', { ascending: true }).then(({ data }) => {
+      if (!Array.isArray(data)) return;
+      const curVal = catSel.value;
+      data.forEach((row) => {
+        const cn = row && row.name ? String(row.name).trim() : '';
+        if (cn && cn !== 'All Store' && !Array.from(catSel.options).some((o) => o.value === cn)) {
+          const opt = document.createElement('option');
+          opt.value = cn;
+          opt.textContent = cn;
+          catSel.appendChild(opt);
+        }
+      });
+      if (p && p.category) catSel.value = String(p.category).trim();
+      else if (curVal) catSel.value = curVal;
+    });
+  }
   document.getElementById('epName').value = p.name || '';
   document.getElementById('epPrice').value = p.price || 0;
   document.getElementById('epFile').value = '';
