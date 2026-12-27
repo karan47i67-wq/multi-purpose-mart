@@ -419,7 +419,7 @@
     const body = document.getElementById("mcimBody");
     body.innerHTML = "";
 
-    if (vars.length > 0) {
+    if (vars.length > 1) {
       vars.forEach(v => {
         const pr = Math.round(Number(v.price) || 0);
         const lbl = String(v.variant_name).trim();
@@ -599,10 +599,15 @@
       const editBtn = Array.from(row.querySelectorAll("button")).find(b => b.textContent.includes("Edit"));
       if (!editBtn) return;
       const rowTxt = row.textContent || "";
-      const prod = allProducts.find(p => p && p.name && rowTxt.includes(String(p.name).trim()));
+      const sortedProds = [...allProducts].filter(p => p && p.name).sort((a, b) => String(b.name).trim().length - String(a.name).trim().length);
+      const prod = sortedProds.find(p => rowTxt.includes(String(p.name).trim()));
       if (!prod) return;
 
       const count = (window.martVariantsMap && window.martVariantsMap[String(prod.id)] || []).length;
+      if (count > 0) {
+        const rateInp = row.querySelector("input[type=number]");
+        if (rateInp) rateInp.style.display = "none";
+      }
       const qb = document.createElement("button");
       qb.type = "button";
       qb.className = "btn btn-ghost btn-sm sqv-row-btn";
@@ -629,8 +634,8 @@
     "@media(min-width:1100px){#productGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}" +
     "#productGrid > .b2c-card{display:block!important;background:#ffffff!important;border:1px solid #e2e8f0!important;border-radius:16px!important;padding:12px!important;box-shadow:0 2px 8px rgba(15,23,42,0.04)!important;width:100%!important;box-sizing:border-box!important}" +
     ".b2c-top{display:flex!important;flex-direction:row!important;gap:12px!important;align-items:center!important;width:100%!important}" +
-    ".b2c-left{width:88px!important;flex-shrink:0!important;text-align:center!important}" +
-    ".b2c-left img{width:88px!important;height:94px!important;object-fit:contain!important;background:#f8fafc!important;border:1px solid #eef2f6!important;border-radius:12px!important;padding:6px!important;display:block!important;margin:0!important}" +
+    ".b2c-left{width:104px!important;flex-shrink:0!important;text-align:center!important}" +
+    ".b2c-left img{width:104px!important;height:106px!important;object-fit:contain!important;background:#f8fafc!important;border:1px solid #eef2f6!important;border-radius:12px!important;padding:2px!important;display:block!important;margin:0!important}" +
     ".b2c-cat{display:inline-block!important;margin-top:5px!important;font-size:10px!important;font-weight:800!important;color:#4f46e5!important;background:#eef2ff!important;padding:2px 7px!important;border-radius:6px!important;max-width:88px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}" +
     ".b2c-right{flex:1!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;text-align:left!important}" +
     ".b2c-name{font-size:15px!important;font-weight:800!important;color:#0f172a!important;line-height:1.25!important;margin-bottom:4px!important;word-break:break-word!important}" +
@@ -659,7 +664,12 @@
 
     Array.from(grid.children).forEach(card => {
       const rawTxt = card.textContent || "";
-      const prod = allProducts.find(p => p && p.name && rawTxt.includes(String(p.name).trim()));
+      let prod = card.dataset.prodId ? allProducts.find(p => String(p.id) === card.dataset.prodId) : null;
+      if (!prod) {
+        const sortedProds = [...allProducts].filter(p => p && p.name).sort((a, b) => String(b.name).trim().length - String(a.name).trim().length);
+        prod = sortedProds.find(p => rawTxt.includes(String(p.name).trim()));
+      }
+      if (prod) card.dataset.prodId = String(prod.id);
       if (!prod) return;
 
       const vars = (window.martVariantsMap && window.martVariantsMap[String(prod.id)]) || [];
