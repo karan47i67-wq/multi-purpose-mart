@@ -3298,7 +3298,7 @@ async function saveEditedProduct() {
       headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Update failed');
+    if (!res.ok) { const errTxt = await res.text(); throw new Error(errTxt || 'Update failed'); }
 
     editingProdRef.name = newName;
     editingProdRef.price = newPrice;
