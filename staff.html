@@ -2165,6 +2165,64 @@ function renderMgrInventory() {
     allC.forEach(c => { const o = el("option", "", c); o.value = c; sel.appendChild(o); });
     const addO = el("option", "", "+ Add New Category..."); addO.value = "__ADD_CAT__"; sel.appendChild(addO);
   })();
+  let prevValidCat = sel.value;
+  sel.onchange = () => {
+    if (sel.value !== "__ADD_CAT__") { prevValidCat = sel.value; return; }
+    let cm = document.getElementById("martNewCatModal");
+    if (!cm) {
+      cm = document.createElement("div");
+      cm.id = "martNewCatModal";
+      cm.className = "modal-bg";
+      cm.style.zIndex = "99999";
+      cm.innerHTML = `<div class="modal" style="max-width:380px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3 style="margin:0;color:#15803D">➕ Add New Category</h3>
+          <button type="button" id="ncCloseBtn" class="btn btn-ghost btn-sm">✕</button>
+        </div>
+        <div class="field"><label>New Category Name *</label><input id="ncNameInp" class="input" type="text" placeholder="e.g. Dry Fruits & Nuts" /></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button type="button" id="ncCancelBtn" class="btn btn-ghost w-full">Cancel</button>
+          <button type="button" id="ncSaveBtn" class="btn btn-gold w-full">✓ Create Category</button>
+        </div>
+      </div>`;
+      document.body.appendChild(cm);
+    }
+    const inp = cm.querySelector("#ncNameInp");
+    inp.value = "";
+    const closeCm = () => { cm.classList.add("hidden"); if (sel.value === "__ADD_CAT__") sel.value = prevValidCat; };
+    cm.querySelector("#ncCloseBtn").onclick = closeCm;
+    cm.querySelector("#ncCancelBtn").onclick = closeCm;
+    cm.querySelector("#ncSaveBtn").onclick = async () => {
+      const rawName = (inp.value || "").trim();
+      if (rawName.length < 2) { showToast("⚠️ Please enter a valid category name"); return; }
+      const saveBtn = cm.querySelector("#ncSaveBtn");
+      saveBtn.disabled = true; saveBtn.textContent = "Saving...";
+      try {
+        if (typeof sb !== "undefined" && sb) {
+          await sb.from("categories").insert([{ name: rawName, sort_order: 50 }]);
+        }
+        const savedList = JSON.parse(localStorage.getItem("mart_custom_cats") || "[]");
+        if (!savedList.includes(rawName)) { savedList.push(rawName); localStorage.setItem("mart_custom_cats", JSON.stringify(savedList)); }
+        if (typeof martCategories !== "undefined" && Array.isArray(martCategories)) martCategories.push({ name: rawName });
+        let opt = Array.from(sel.options).find(o => o.value.toLowerCase() === rawName.toLowerCase());
+        if (!opt) {
+          opt = el("option", "", rawName);
+          opt.value = rawName;
+          sel.insertBefore(opt, sel.querySelector("option[value=__ADD_CAT__]"));
+        }
+        sel.value = opt.value;
+        prevValidCat = opt.value;
+        cm.classList.add("hidden");
+        showToast("✅ Category "" + rawName + "" created & selected!");
+      } catch (err) {
+        showToast("⚠️ Could not save category: " + (err.message || "Try again"));
+      } finally {
+        saveBtn.disabled = false; saveBtn.textContent = "✓ Create Category";
+      }
+    };
+    cm.classList.remove("hidden");
+    setTimeout(() => inp.focus(), 50);
+  };
   f3.append(el('label', '', 'Category'), sel);
   row.append(f2, f3);
 
@@ -2303,7 +2361,6 @@ async function runBulkImport() {
       allProducts.forEach(p => { if (p && p.category && !base.includes(p.category)) base.push(p.category); });
     }
   } catch(e){}
-  base.push("+ Add New Category...");
   return base;
 })();
   const batch = [];
