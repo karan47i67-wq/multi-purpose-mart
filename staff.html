@@ -2433,8 +2433,46 @@ function filterInvList() {
     const info = el('div'); info.style.cssText = 'min-width:0;flex:1';
     const nm = el('div', '', p.name); nm.style.cssText = 'font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
     
-    const ct = el('div', '', p.category + (p.image_url ? ' · 🖼️ Photo' : '')); ct.style.cssText = 'font-size:11px;color:var(--muted)';
-    info.append(nm, ct);
+    const ctWrap = el('div');
+    ctWrap.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap;';
+    const qCatSel = document.createElement('select');
+    qCatSel.style.cssText = 'font-size:11px;font-weight:700;color:#1e293b;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:7px;padding:3px 6px;max-width:190px;cursor:pointer;';
+    const qCatList = typeof getMergedCatNames === 'function' ? getMergedCatNames().filter(x => x && x !== 'All Store') : CATS.filter(x => x && x !== 'All Store');
+    if (p.category && !qCatList.includes(p.category)) qCatList.unshift(p.category);
+    qCatList.forEach(cName => {
+      const opt = document.createElement('option');
+      opt.value = cName;
+      opt.textContent = cName;
+      if (String(cName).trim() === String(p.category || '').trim()) opt.selected = true;
+      qCatSel.appendChild(opt);
+    });
+    qCatSel.onchange = async () => {
+      const nextCat = qCatSel.value;
+      const prevCat = p.category;
+      qCatSel.disabled = true;
+      try {
+        const res = await fetch(SB_URL + '/rest/v1/products?id=eq.' + encodeURIComponent(String(p.id)), {
+          method: 'PATCH',
+          headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ category: nextCat })
+        });
+        if (!res.ok) throw new Error('Failed');
+        p.category = nextCat;
+        showToast('✅ ' + p.name + ' → ' + nextCat);
+      } catch (err) {
+        qCatSel.value = prevCat;
+        showToast('⚠️ Could not update category');
+      } finally {
+        qCatSel.disabled = false;
+      }
+    };
+    ctWrap.appendChild(qCatSel);
+    if (p.image_url) {
+      const phTag = el('span', '', '🖼️ Photo');
+      phTag.style.cssText = 'font-size:10px;color:#16a34a;font-weight:700;white-space:nowrap;';
+      ctWrap.appendChild(phTag);
+    }
+    info.append(nm, ctWrap);
 
     const pInp = el('input', 'input'); pInp.type = 'number'; pInp.value = p.price;
     pInp.style.cssText = 'width:74px;padding:6px 8px';
