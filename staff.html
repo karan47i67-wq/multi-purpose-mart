@@ -2208,7 +2208,7 @@ function renderMgrInventory() {
         if (!opt) {
           opt = el("option", "", rawName);
           opt.value = rawName;
-          sel.insertBefore(opt, sel.querySelector("option[value=__ADD_CAT__]"));
+          sel.insertBefore(opt, sel.lastElementChild);
         }
         sel.value = opt.value;
         prevValidCat = opt.value;
