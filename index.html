@@ -806,7 +806,7 @@ renderActiveBanner();
       if (error) throw error;
       allProducts = Array.isArray(data) ? data : [];
       try {
-        const liteCache = allProducts.map(p => ({ id: p.id, name: p.name, price: p.price, category: p.category, brand_name: p.brand_name, in_stock: p.in_stock, image_url: (p.image_url && p.image_url.length < 40000) ? p.image_url : "" }));
+        const liteCache = allProducts.map(p => ({ id: p.id, name: p.name, price: p.price, category: p.category, brand_name: p.brand_name, in_stock: p.in_stock, image_url: (p.image_url && p.image_url.startsWith("http")) ? p.image_url : "" }));
         localStorage.setItem('mart_products_cache_v1', JSON.stringify(liteCache));
       } catch (se) {}
     } catch (e) {
