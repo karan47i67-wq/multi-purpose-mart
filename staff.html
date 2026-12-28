@@ -2213,7 +2213,7 @@ function renderMgrInventory() {
         sel.value = opt.value;
         prevValidCat = opt.value;
         cm.classList.add("hidden");
-        showToast("✅ Category "" + rawName + "" created & selected!");
+        showToast('✅ Category "' + rawName + '" created & selected!');
       } catch (err) {
         showToast("⚠️ Could not save category: " + (err.message || "Try again"));
       } finally {
