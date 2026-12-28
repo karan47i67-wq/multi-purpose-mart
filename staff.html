@@ -3313,8 +3313,11 @@ async function saveEditedProduct(){const m=document.getElementById('martEditProd
       showPhotos = true;
     }
 
+    const savedScrollY = window.scrollY;
     closeEditProductModal();
     filterInvList();
+    requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
+    setTimeout(() => window.scrollTo(0, savedScrollY), 60);
     const pVars = (window.martVariantsMap && window.martVariantsMap[String(targetId)]) || [];
     const dispRate = (newPrice === 0 && pVars.length > 0) ? (pVars.length > 1 ? (pVars.length + " Variants") : ("₹" + Math.round(Number(pVars[0].price) || 0))) : ("₹" + newPrice);
     showPhotoConfirmPopup(
