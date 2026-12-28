@@ -2985,9 +2985,75 @@ function makeBarScrollable(barEl) {
   barEl.style.cssText = 'display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:6px 4px;max-width:100%';
   Array.from(barEl.children).forEach(b => { b.style.flex = '0 0 auto'; b.style.whiteSpace = 'nowrap'; });
 }
+window.openCustCatSheet = function(activeCatsWithCount) {
+  let m = document.getElementById('custCatGridModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'custCatGridModal';
+    m.className = 'modal-bg';
+    m.style.zIndex = '99999';
+    m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); };
+    document.body.appendChild(m);
+  }
+  const itemsHtml = activeCatsWithCount.map(item => {
+    const act = item.name === activeCategory;
+    return `<button type="button" data-cat="${item.name.replace(/"/g, "&quot;")}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;border-radius:12px;border:1.5px solid ${act ? "#f59e0b" : "#e2e8f0"};background:${act ? "#fef3c7" : "#f8fafc"};color:#0f172a;font-weight:800;font-size:12px;text-align:left;cursor:pointer;">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.name}</span>
+      <span style="background:${act ? "#f59e0b" : "#e2e8f0"};color:${act ? "#fff" : "#475569"};padding:2px 7px;border-radius:999px;font-size:10px;flex-shrink:0;">${item.count}</span>
+    </button>`;
+  }).join("");
+  m.innerHTML = `<div class="modal" style="max-width:440px;max-height:80vh;overflow-y:auto;padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 style="margin:0;font-size:16px;color:#0f172a;">📂 Browse All Categories</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('custCatGridModal').classList.add('hidden')">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">${itemsHtml}</div>
+  </div>`;
+  m.querySelectorAll("button[data-cat]").forEach(btn => {
+    btn.onclick = () => {
+      activeCategory = btn.getAttribute("data-cat");
+      activeBrandFilter = "All";
+      m.classList.add("hidden");
+      renderCategories();
+      resetAndRender();
+      const actPill = Array.from(document.querySelectorAll("#catBar button")).find(x => x.textContent.trim() === activeCategory);
+      if (actPill) actPill.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    };
+  });
+  m.classList.remove("hidden");
+};
+
 renderCategories = function() {
   const bar = document.getElementById('catBar'); if (!bar) return; bar.innerHTML = '';
-  getMergedCatNames().forEach(c => {
+  const prods = Array.isArray(allProducts) ? allProducts : [];
+  const countMap = {};
+  prods.forEach(p => { const c = String(p.category || '').trim(); if (c) countMap[c] = (countMap[c] || 0) + 1; });
+  const populatedCats = ['All Store', ...Object.keys(countMap).filter(c => c !== 'All Store').sort()];
+  const catsWithCount = populatedCats.map(c => ({ name: c, count: c === 'All Store' ? prods.length : (countMap[c] || 0) }));
+
+  let wrapRow = document.getElementById('catBarWrap');
+  if (!wrapRow) {
+    wrapRow = document.createElement('div');
+    wrapRow.id = 'catBarWrap';
+    wrapRow.style.cssText = 'display:flex;align-items:center;gap:6px;width:100%;';
+    bar.parentNode.insertBefore(wrapRow, bar);
+    wrapRow.appendChild(bar);
+  }
+  bar.style.flex = '1';
+  bar.style.minWidth = '0';
+
+  let allBtn = document.getElementById('allCatsGridBtn');
+  if (!allBtn) {
+    allBtn = document.createElement('button');
+    allBtn.id = 'allCatsGridBtn';
+    allBtn.type = 'button';
+    allBtn.style.cssText = 'flex-shrink:0;background:#0f172a;color:#fff;border:none;border-radius:999px;padding:7px 12px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 2px 6px rgba(15,23,42,0.15);';
+    wrapRow.appendChild(allBtn);
+  }
+  allBtn.textContent = '📂 All (' + (populatedCats.length - 1) + ')';
+  allBtn.onclick = () => window.openCustCatSheet(catsWithCount);
+
+  populatedCats.forEach(c => {
     const isAct = c === activeCategory;
     const b = el('button', 'cat-pill' + (isAct ? ' active' : ''), c); b.type = 'button';
     if (isAct) { b.style.background = '#f5b942'; b.style.color = '#111'; b.style.fontWeight = '800'; }
