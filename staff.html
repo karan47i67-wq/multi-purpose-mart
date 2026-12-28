@@ -4329,5 +4329,57 @@ window.saveEditedOrder = async function() {
   setInterval(hide, 800);
 })();
 </script>
+
+<script>
+(function initMartRealWorldGuardrails() {
+  // 1. Silent Error Recorder (stores last 20 errors safely)
+  window.addEventListener("error", function(ev) {
+    try {
+      const logs = JSON.parse(localStorage.getItem("mart_err_logs") || "[]");
+      logs.unshift({ t: new Date().toLocaleString(), msg: String(ev.message || "Unknown error"), src: String(ev.filename || "").split("/").pop() + ":" + (ev.lineno || 0) });
+      localStorage.setItem("mart_err_logs", JSON.stringify(logs.slice(0, 20)));
+    } catch (e) {}
+  });
+
+  // 2. Strict Indian Mobile (starts with 6-9, not all same digits) & Address Check
+  function validateIndianPhoneAndAddr(phone, addr) {
+    const clean = String(phone || "").replace(/\D/g, "");
+    if (!/^[6-9]\d{9}$/.test(clean) || /^(\d)\1{9}$/.test(clean)) {
+      return "⚠️ Please enter a valid 10-digit Indian mobile number (starting with 6, 7, 8, or 9).";
+    }
+    if (String(addr || "").trim().length < 6) {
+      return "⚠️ Please enter your complete Village / Patti / Landmark address so delivery is easy.";
+    }
+    return "";
+  }
+
+  document.addEventListener("click", function(e) {
+    const btn = e.target.closest("#placeOrderBtn, #parchiSubmitBtn");
+    if (!btn) return;
+    if (btn.id === "placeOrderBtn") {
+      const ph = document.getElementById("custPhone")?.value || "";
+      const ad = document.getElementById("custAddress")?.value || "";
+      const err = validateIndianPhoneAndAddr(ph, ad);
+      if (err) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        const elErr = document.getElementById("checkoutErrBottom") || document.getElementById("checkoutErr");
+        if (elErr) elErr.textContent = err;
+        if (typeof showToast === "function") showToast(err);
+      }
+    } else if (btn.id === "parchiSubmitBtn") {
+      const ph = document.getElementById("parchiCustPhone")?.value || "";
+      const ad = document.getElementById("parchiCustAddress")?.value || "";
+      const err = validateIndianPhoneAndAddr(ph, ad);
+      if (err) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        const elErr = document.getElementById("parchiErr");
+        if (elErr) elErr.textContent = err;
+        if (typeof showToast === "function") showToast(err);
+      }
+    }
+  }, true);
+})();
+</script>
+
 </body>
 </html>
