@@ -3400,8 +3400,9 @@ async function syncStoreMetaSafe() {
 }
 
 function getMergedCatNames() {
-  const dbMain = martCategories.filter(c => !c.parent_id).map(c => c.name);
-  return Array.from(new Set(['All Store', ...Object.keys(FULL_STORE_CATEGORIES), ...dbMain]));
+  const dbMain = (martCategories || []).filter(c => !c.parent_id).map(c => String(c.name || '').trim()).filter(Boolean);
+  const prodCats = (allProducts || []).map(p => String(p.category || '').trim()).filter(Boolean);
+  return ['All Store', ...Array.from(new Set([...dbMain, ...prodCats])).filter(x => x !== 'All Store').sort()];
 }
 function getMergedBrandsForCat(catName) {
   if (!catName || catName === 'All Store') return [];
@@ -3556,10 +3557,7 @@ if (typeof renderMgrPos === 'function') {
   renderMgrPos = function() {
     // Keep only available items in POS & map smart categories
     const fullList = allProducts;
-    allProducts = (fullList || []).filter(p => p.in_stock !== false).map(p => {
-      if (!p._smartCat) { const r = classifyItemAuto(p); p._smartCat = r.cat; p._smartBrand = r.brand; }
-      return Object.assign({}, p, { category: p._smartCat });
-    });
+    allProducts = (fullList || []).filter(p => p.in_stock !== false);
     _origPosSync();
     allProducts = fullList;
 
