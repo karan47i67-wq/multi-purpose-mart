@@ -615,7 +615,7 @@ function appendUpiPaymentBox(container, amount, orderNote) {
   container.appendChild(wrap);
 }
 
-const CATS = ['All Store', 'Grocery', 'Stationery', 'Cosmetics', 'Gifts & Toys', 'Household', 'Services', 'General'];
+const CATS = ['All Store', 'Kirana, Ration & Cooking Oil', 'Chips, Biscuits & Sweets', 'Cold Drinks, Juice & Water', 'Jam, Sauce & Noodles', 'Milk, Dairy & Ice Cream', 'Bath, Hair Oil & Skin Care', 'Toothpaste, Pads & Hygiene', 'Surf, Dishwash & Cleaning', 'Baby Care & Diapers', 'Stationery, Gifts & Pooja'];
 
 let sb = null;
 let allProducts = [];
@@ -3379,22 +3379,16 @@ let martVariantsMap = {};
 let activeBrandFilter = 'All';
 
 const FULL_STORE_CATEGORIES = {
-  'Biscuits & Cookies': [],
-  'Cooking Oil & Ghee': [],
-  'Soaps & Bodywash': [],
-  'Chips & Snacks': ['Lays', 'Kurkure', 'Haldiram', 'Balaji', 'Bingo', 'Uncle Chipps'],
-  'Atta, Rice & Dal': [],
-  'Tea, Coffee & Milk': [],
-  'Cold Drinks & Juices': [],
-  'Masala & Spices': [],
-  'Shampoo & Hair Oil': ['Clinic Plus', 'Dove', 'Sunsilk', 'Head & Shoulders', 'Parachute', 'Dabur Amla'],
-  'Toothpaste & Oral Care': [],
-  'Detergent & Cleaning': [],
-  'Sauces, Noodles & Jam': [],
+  'Kirana, Ration & Cooking Oil': [],
+  'Chips, Biscuits & Sweets': [],
+  'Cold Drinks, Juice & Water': [],
+  'Jam, Sauce & Noodles': [],
+  'Milk, Dairy & Ice Cream': [],
+  'Bath, Hair Oil & Skin Care': [],
+  'Toothpaste, Pads & Hygiene': [],
+  'Surf, Dishwash & Cleaning': [],
   'Baby Care & Diapers': [],
-  'Stationery & Books': [],
-  'Cosmetics & Grooming': [],
-  'Gifts, Toys & General': ['Toys', 'Gift Packs', 'Household', 'General']
+  'Stationery, Gifts & Pooja': [],
 };
 
 if (typeof getDirectPhotoForProduct === 'function') getDirectPhotoForProduct = () => null;
