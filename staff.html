@@ -3234,8 +3234,8 @@ function openEditProductModal(p) {
           catSel.appendChild(opt);
         }
       });
-      if (p && p.category) catSel.value = String(p.category).trim();
-      else if (curVal) catSel.value = curVal;
+      if (curVal && Array.from(catSel.options).some(o => o.value === curVal)) catSel.value = curVal;
+      else if (p && p.category) catSel.value = String(p.category).trim();
     });
   }
   document.getElementById('epName').value = p.name || '';
@@ -3302,6 +3302,7 @@ async function saveEditedProduct(){const m=document.getElementById('martEditProd
     targetProd.name = newName;
     targetProd.price = newPrice;
     targetProd.category = newCat;
+    if (typeof allProducts !== 'undefined' && Array.isArray(allProducts)) { const idx = allProducts.findIndex(x => String(x.id) === String(targetId)); if (idx !== -1) { allProducts[idx].name = newName; allProducts[idx].price = newPrice; allProducts[idx].category = newCat; allProducts[idx].image_url = editingProdImgData || ''; } }
     targetProd.image_url = editingProdImgData || '';
 
     if (editingProdImgData) {
