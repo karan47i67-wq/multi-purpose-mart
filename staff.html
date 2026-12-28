@@ -2138,7 +2138,7 @@ function renderMgrInventory() {
   const f3 = el('div', 'field');
   const sel = el('select', 'input'); sel.id = 'newProdCat';
   (function(){
-    const allC = new Set(["Biscuits & Cookies","Cooking Oil & Ghee","Soaps & Bodywash","Chips & Snacks","Atta, Rice & Dal","Tea, Coffee & Milk","Cold Drinks & Juices","Masala & Spices","Shampoo & Hair Oil","Toothpaste & Oral Care","Detergent & Cleaning","Sauces, Noodles & Jam","Baby Care & Diapers","Stationery & Books","Cosmetics & Grooming","Gifts, Toys & General","Household","Dairy & Bakery","Grocery"]);
+    const allC = new Set(["Kirana, Ration & Cooking Oil","Chips, Biscuits & Sweets","Cold Drinks, Juice & Water","Jam, Sauce & Noodles","Milk, Dairy & Ice Cream","Bath, Hair Oil & Skin Care","Toothpaste, Pads & Hygiene","Surf, Dishwash & Cleaning","Baby Care & Diapers","Stationery, Gifts & Pooja"]);
     try {
       (JSON.parse(localStorage.getItem("mart_custom_cats")||"[]")).forEach(x => { if(x) allC.add(x); });
       if (typeof martCategories !== "undefined" && Array.isArray(martCategories)) martCategories.forEach(x => { const n = typeof x==="string"?x:(x&&x.name); if(n) allC.add(n); });
@@ -2275,7 +2275,7 @@ async function runBulkImport() {
   if (lines.length === 0) { showToast('Paste items first (e.g. Aashirvaad Atta 5kg - 240)'); return; }
 
   const validCats = (function(){
-  const base = ["Biscuits & Cookies","Cooking Oil & Ghee","Soaps & Bodywash","Chips & Snacks","Atta, Rice & Dal","Tea, Coffee & Milk","Cold Drinks & Juices","Masala & Spices","Shampoo & Hair Oil","Toothpaste & Oral Care","Detergent & Cleaning","Sauces, Noodles & Jam","Baby Care & Diapers","Stationery & Books","Cosmetics & Grooming","Gifts, Toys & General","Household","Dairy & Bakery","Grocery"];
+  const base = ["Kirana, Ration & Cooking Oil","Chips, Biscuits & Sweets","Cold Drinks, Juice & Water","Jam, Sauce & Noodles","Milk, Dairy & Ice Cream","Bath, Hair Oil & Skin Care","Toothpaste, Pads & Hygiene","Surf, Dishwash & Cleaning","Baby Care & Diapers","Stationery, Gifts & Pooja"];
   try {
     (JSON.parse(localStorage.getItem("mart_custom_cats")||"[]")).forEach(c => { if (c && !base.includes(c)) base.push(c); });
     if (typeof martCategories !== "undefined" && Array.isArray(martCategories)) {
